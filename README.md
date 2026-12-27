@@ -2,6 +2,8 @@
 
 Single-file PyTorch workflow for RGB-only violence detection using **X3D-S** with automatic dataset-informed spatial resolution selection.
 
+The manuscript is under **internal expert review** before journal submission.
+
 ## Datasets
 
 | Dataset | Link |
