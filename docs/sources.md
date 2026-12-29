@@ -1,6 +1,6 @@
 # Dataset provenance
 
-The allowed origins, Git revisions, expected class counts and inventory hashes are in [q1/sources.json](q1/sources.json). Only releases with a verified acquisition route are enabled. There is no mirror fallback. The registry is an acquisition record. Check applicable use and redistribution conditions with each provider.
+The allowed origins, Git revisions, expected class counts and inventory hashes are in [q1/sources.json](../q1/sources.json). Only releases with a verified acquisition route are enabled. There is no mirror fallback. Check applicable use and redistribution conditions with each provider.
 
 ## Enabled releases
 
@@ -19,7 +19,13 @@ For GitHub releases, the importer checks the selected commit's tree, archive nam
 | --- | --- | --- |
 | RWF-2000 | [Authors’ repository](https://github.com/mchengny/RWF2000-Video-Database-for-Violence-Detection) | The maintainers cite privacy restrictions. A third-party deposit crediting the paper's authors is insufficient evidence of an authorized release. |
 | VID | [Data paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC11951989/) and [Harvard Dataverse](https://doi.org/10.7910/DVN/N4LNZD) | The paper describes 3,020 clips. The [DOI metadata](https://api.datacite.org/dois/10.7910/DVN/N4LNZD) describes 3,000. Resolve the release version, raw subset, file checksums and terms before ingestion. |
-| UBI-Fights | [University project](https://socia-lab.di.ubi.pt/EventDetection/) | No verified local download from the university host. Reserve for headless zero-shot evaluation. No training, previews or manual image gallery. |
-| Hockey Fight | [VISILAB project](https://visilab.etsii.uclm.es/?page_id=1397) | An author project page was identified. A working original archive has yet to be verified. |
+| UBI-Fights | [University project](https://socia-lab.di.ubi.pt/EventDetection/) and [direct ZIP supplied by Bruno Degardin](https://github.com/DegardinBruno/human-self-learning-anomaly/issues/21) | The university host failed to respond. The author provides an HTTP URL. Verify the archive independently with the authors before admission. Reserve for headless zero-shot evaluation. |
+| Hockey Fight | [VISILAB project](https://visilab.etsii.uclm.es/?page_id=1397) and [original project path cited in Fast Fight Detection](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0120448) | The lab's historical project directory and HockeyFights.zip both returned HTTP 404. |
+
+### Retrying original sources
+
+Run `python -m q1 stage vid hockey ubi` for a fresh attempt. Select individual identifiers to limit disk use. The command requests original university archives and public Dataverse v2.0 archive files. It may use tens of gigabytes if all sources come online. Check [Dataverse service status](https://support.dataverse.harvard.edu/status) if the API redirects. No scheduled retries or account credentials are used.
+
+Each attempt writes a local receipt under `data/incoming/<dataset>/`. Downloads stay isolated from the audit. A ZIP integrity check and a locally computed SHA-256 cannot authenticate an HTTP download. Before enabling a new source, confirm the release, access terms, counts, file checksums, annotations and source-group rules. RWF-2000 remains disabled pending a current author-approved route.
 
 No raw material from existing local folders is eligible. Keep dataset files out of Git, even when an upstream source hosts its own files publicly.

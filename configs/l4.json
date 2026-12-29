@@ -13,11 +13,12 @@
     43,
     44
   ],
+  "ablation_datasets": ["bus", "scfd", "rwf2000"],
   "backbones": [
     "x3d_s",
     "x3d_s_mg",
-    "r2plus1d_18",
-    "swin3d_t"
+    "swin3d_t",
+    "vjepa21_b_probe"
   ],
   "budgets": [
     50176,

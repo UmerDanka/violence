@@ -51,3 +51,40 @@ def test_gate_arithmetic_budget():
         model(torch.rand(1, 3, 13, 96, 160))
     # Include the extra temporal reduction of the dual-scale head.
     assert (sum(overhead) + 3 * 432 * 13) / sum(conv) < 0.05
+
+
+def test_frozen_probe_and_cache(tmp_path):
+    from q1.probe import FrozenVideoFeatures, embedded_dataset, probe_head
+
+    class Encoder(torch.nn.Module):
+        def forward(self, x):
+            assert x.shape[2] == 14 and torch.equal(x[:, :, 12], x[:, :, 13])
+            return torch.ones(x.size(0), 2, 768)
+
+    class Data:
+        rows = ({"video_id": "abc", "label": 1},)
+
+        def __len__(self):
+            return 1
+
+        def __getitem__(self, idx):
+            return torch.randn(3, 13, 32, 64), 1, "abc"
+
+    encoder = FrozenVideoFeatures(Encoder())
+    first = embedded_dataset(encoder, Data(), torch.device("cpu"), tmp_path, "train", 0)
+    reused = embedded_dataset(None, Data(), torch.device("cpu"), tmp_path, "train", 0)
+    assert torch.equal(first[0][0], reused[0][0])
+    assert probe_head()(first[0][0]).shape == (2,)
+
+
+def test_gpu_isolation(monkeypatch):
+    from train import check_device
+
+    monkeypatch.setattr(torch.cuda, "device_count", lambda: 1)
+    monkeypatch.setattr(torch.cuda, "get_device_name", lambda _: "Tesla T4")
+    check_device({"gpu": "NVIDIA L4"}, True)
+    with pytest.raises(RuntimeError):
+        check_device({"gpu": "NVIDIA L4"}, False)
+    monkeypatch.setattr(torch.cuda, "device_count", lambda: 2)
+    with pytest.raises(RuntimeError):
+        check_device({"gpu": "NVIDIA L4"}, True)

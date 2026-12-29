@@ -38,3 +38,4 @@ runs/
 .env
 .pytest_cache/
 .ruff_cache/
+docs/plan.md

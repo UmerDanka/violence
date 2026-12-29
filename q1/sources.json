@@ -61,12 +61,14 @@
     "name": "UBI-Fights",
     "tier": 2,
     "source": "https://socia-lab.di.ubi.pt/EventDetection/",
+    "archive": "http://socia-lab.di.ubi.pt/EventDetection/UBI_FIGHTS.zip",
     "blocked": "University host unreachable locally. Headless evaluation only"
   },
   "hockey": {
     "name": "Hockey Fight",
     "tier": 3,
     "source": "https://visilab.etsii.uclm.es/?page_id=1397",
+    "archive": "https://visilab.etsii.uclm.es/personas/oscar/FightDetection/HockeyFights.zip",
     "blocked": "No working author download verified"
   }
 }

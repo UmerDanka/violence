@@ -25,6 +25,7 @@ def partitions(rows, test, val=None):
 
 
 def grid(train, geometry, budget):
+    # Common stride 32 is also divisible by the frozen encoder's patch size 16.
     ratio = (
         median(r["width"] / r["height"] for r in train) if geometry == "ap_sar" else 1.0
     )
@@ -72,6 +73,27 @@ def load_rows(ds, kind="grouped", verify=False):
     return result
 
 
+def designs(cfg, ds, kind, seed):
+    # Keep the main comparison first. Spend extra runs only on planned contrasts.
+    primary = cfg["budgets"][-1]
+    for net in cfg["backbones"]:
+        yield net, "ap_sar", primary
+    if ds not in cfg["ablation_datasets"] or kind != "grouped" or seed != cfg["seed"]:
+        return
+    if "x3d_s" in cfg["backbones"]:
+        for budget in cfg["budgets"]:
+            for geometry in cfg["geometries"]:
+                if (geometry, budget) != ("ap_sar", primary):
+                    yield "x3d_s", geometry, budget
+        if "x3d_s_mg" in cfg["backbones"]:
+            for variant in ("x3d_s_gate", "x3d_s_pool"):
+                yield variant, "ap_sar", primary
+    if "swin3d_t" in cfg["backbones"]:
+        for geometry in cfg["geometries"]:
+            if geometry != "ap_sar":
+                yield "swin3d_t", geometry, primary
+
+
 def jobs(config):
     cfg = read(config)
     report = read(REPORT)
@@ -98,29 +120,22 @@ def jobs(config):
                 )
             for test, val, seed in rotations:
                 train = partitions(rows, test, val)["train"]
-                for net in cfg["backbones"]:
-                    ablate = (
-                        ds in ("bus", "rwf2000")
-                        and net.startswith("x3d")
-                        and kind == "grouped"
+                for net, geom, budget in designs(cfg, ds, kind, seed):
+                    size = grid(train, geom, budget)
+                    result.append(
+                        {
+                            "dataset": ds,
+                            "protocol": kind,
+                            "test": test,
+                            "val": val,
+                            "seed": seed,
+                            "model": net,
+                            "geometry": geom,
+                            "budget": budget,
+                            "size": size,
+                            "pixels": math.prod(size),
+                            "split_sha256": info["files"][kind]["sha256"],
+                        }
                     )
-                    for budget in cfg["budgets"] if ablate else cfg["budgets"][-1:]:
-                        for geom in cfg["geometries"] if ablate else ["ap_sar"]:
-                            size = grid(train, geom, budget)
-                            result.append(
-                                {
-                                    "dataset": ds,
-                                    "protocol": kind,
-                                    "test": test,
-                                    "val": val,
-                                    "seed": seed,
-                                    "model": net,
-                                    "geometry": geom,
-                                    "budget": budget,
-                                    "size": size,
-                                    "pixels": math.prod(size),
-                                    "split_sha256": info["files"][kind]["sha256"],
-                                }
-                            )
     save(DATA / "jobs.json", {"config": cfg, "jobs": result})
     print(f"{len(result)} sequential single-device jobs prepared")

@@ -180,3 +180,47 @@ def test_inventory_rejects_changed_inputs():
 
     with pytest.raises(ValueError, match="Unexpected"):
         verify_inventory("airtlab", [clip("a")])
+
+
+def test_model_matrix():
+    from pathlib import Path
+
+    from q1.plan import designs
+
+    cfg = read(Path("configs/l4.json"))
+    primary = list(designs(cfg, "airtlab", "grouped", cfg["seed"]))
+    assert [name for name, _, _ in primary] == [
+        "x3d_s",
+        "x3d_s_mg",
+        "swin3d_t",
+        "vjepa21_b_probe",
+    ]
+    extra = list(designs(cfg, "scfd", "grouped", cfg["seed"]))
+    assert len(set(extra)) == len(extra) == 13
+    assert {geom for name, geom, b in extra if name == "swin3d_t"} == set(
+        cfg["geometries"]
+    )
+    assert ("x3d_s_pool", "ap_sar", 147456) in extra
+
+
+def test_staging_refuses_html_and_restricted_sources(tmp_path, monkeypatch):
+    import requests
+
+    from q1 import stage
+
+    monkeypatch.chdir(tmp_path)
+    resp = requests.Response()
+    resp.status_code = 200
+    resp.headers["Content-Type"] = "text/html"
+    resp._content_consumed = True
+    monkeypatch.setattr(stage.requests, "get", lambda *a, **kw: resp)
+    assert "error" in stage.stage("hockey")
+    assert not (DATA / "manifests/hockey.json").exists()
+    with pytest.raises(ValueError):
+        stage.stage("rwf2000")
+    monkeypatch.setattr(
+        stage,
+        "vid_inventory",
+        lambda: [{"restricted": True, "dataFile": {"filename": "restricted.zip"}}],
+    )
+    assert stage.stage("vid")["files"] == []

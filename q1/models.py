@@ -28,15 +28,16 @@ class DualPool(nn.Module):
 
 
 def build(name, pretrained=True):
-    if name in ("x3d_s", "x3d_s_mg"):
+    if name in ("x3d_s", "x3d_s_mg", "x3d_s_gate", "x3d_s_pool"):
         from pytorchvideo.models.hub import x3d_s
 
         model = x3d_s(pretrained=pretrained)
         head = model.blocks[-1]
         head.proj = nn.Linear(head.proj.in_features, 2)
         head.activation = None
-        if name.endswith("_mg"):
+        if name in ("x3d_s_mg", "x3d_s_gate"):
             model.blocks.insert(len(model.blocks) - 1, MotionGate())
+        if name in ("x3d_s_mg", "x3d_s_pool"):
             head.pool.pool = DualPool()
         else:
             head.pool.pool = nn.AdaptiveAvgPool3d(1)

@@ -8,6 +8,9 @@ def main():
     parser = argparse.ArgumentParser(description="Q1 video audit")
     cmd = parser.add_subparsers(dest="action", required=True)
     cmd.add_parser("fetch").add_argument("datasets", choices=ACTIVE, nargs="+")
+    cmd.add_parser("stage").add_argument(
+        "datasets", choices=["vid", "hockey", "ubi"], nargs="+"
+    )
     cmd.add_parser("audit").add_argument("--workers", type=int, default=3)
     cmd.add_parser("dashboard").add_argument("--open", action="store_true")
     cmd.add_parser("split")
@@ -21,6 +24,12 @@ def main():
 
         for ds in args.datasets:
             fetch(ds)
+    elif args.action == "stage":
+        from .stage import stage
+
+        reports = [stage(ds) for ds in args.datasets]
+        if any("error" in r or not r["files"] for r in reports):
+            raise SystemExit(1)
     elif args.action == "audit":
         from .audit import audit
 

@@ -21,6 +21,13 @@ from torch.utils.data import DataLoader, Dataset
 from q1.common import DATA, digest, media, read, save
 from q1.models import build
 from q1.plan import grid, load_rows, partitions
+from q1.probe import (
+    PROBE,
+    FrozenVideoFeatures,
+    embedded_dataset,
+    load_encoder,
+    probe_head,
+)
 from q1.splits import REPORT, write_csv
 
 
@@ -75,7 +82,7 @@ class Clips(Dataset):
         x = torch.from_numpy(rgb).permute(3, 0, 1, 2).float() / 255
         if self.job["model"] == "r2plus1d_18":
             mean, std = [0.43216, 0.394666, 0.37645], [0.22803, 0.22145, 0.216989]
-        elif self.job["model"] == "swin3d_t":
+        elif self.job["model"] in ("swin3d_t", PROBE):
             mean, std = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]
         else:
             mean, std = [0.45] * 3, [0.225] * 3
@@ -123,13 +130,19 @@ def checkpoint(path, content):
     tmp.replace(path)
 
 
-def run(idx, output, resume=False, smoke=False):
+def check_device(cfg, pilot):
+    if torch.cuda.device_count() != 1:
+        raise RuntimeError("Select exactly one visible GPU")
+    if not pilot and torch.cuda.get_device_name(0) != cfg["gpu"]:
+        raise RuntimeError("Paper runs require exactly one visible " + cfg["gpu"])
+
+
+def run(idx, output, resume=False, smoke=False, pilot=False):
     spec = read(DATA / "jobs.json")
     job, cfg = spec["jobs"][idx], spec["config"]
-    if not smoke and (
-        torch.cuda.device_count() != 1 or torch.cuda.get_device_name(0) != cfg["gpu"]
-    ):
-        raise RuntimeError("Paper runs require exactly one visible " + cfg["gpu"])
+    probe = job["model"] == PROBE
+    if not smoke:
+        check_device(cfg, pilot)
     rows = load_rows(job["dataset"], job["protocol"], verify=True)
     split = read(REPORT)["datasets"][job["dataset"]]["files"][job["protocol"]]
     parts = partitions(rows, job["test"], job["val"])
@@ -142,7 +155,11 @@ def run(idx, output, resume=False, smoke=False):
     if smoke:
         torch.set_num_threads(3)
         sample = Clips(parts["train"], job, cfg["frames"])[0][0]
-        model = build(job["model"], False).eval()
+        model = (
+            torch.nn.Sequential(FrozenVideoFeatures(load_encoder(False)), probe_head())
+            if probe
+            else build(job["model"], False)
+        ).eval()
         with torch.no_grad():
             logits = model(sample[None])
             if logits.shape != (1, 2) or not torch.isfinite(logits).all():
@@ -164,15 +181,31 @@ def run(idx, output, resume=False, smoke=False):
         "code": code,
         "torch": str(torch.__version__),
         "gpu": torch.cuda.get_device_name(0),
+        "mode": "pilot" if pilot else "paper",
     }
     key = hashlib.sha256(json.dumps(meta, sort_keys=True).encode()).hexdigest()[:16]
-    folder = output / job["dataset"] / job["model"] / key
+    folder = output / meta["mode"] / job["dataset"] / job["model"] / key
     folder.mkdir(parents=True, exist_ok=resume)
     save(folder / "run.json", meta)
     latest = folder / "last.pt"
-    if (folder / "metrics.json").exists():
+    if (folder / ("pilot.json" if pilot else "metrics.json")).exists():
         return
-    model = build(job["model"], not latest.exists()).to(device)
+    datasets = {
+        part: Clips(part_rows, job, cfg["frames"])
+        for part, part_rows in parts.items()
+        if not pilot or part != "test"
+    }
+    if probe:
+        encoder = FrozenVideoFeatures(load_encoder(True)).to(device).eval()
+        # Deterministic, per-clip encoding. No statistics fitted across partitions.
+        for part in ("train", "val"):
+            datasets[part] = embedded_dataset(
+                encoder, datasets[part], device, folder, part, cfg["workers"]
+            )
+        torch.manual_seed(job["seed"])
+        model = probe_head().to(device)
+    else:
+        model = build(job["model"], not latest.exists()).to(device)
     opt = torch.optim.AdamW(
         model.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"]
     )
@@ -194,14 +227,14 @@ def run(idx, output, resume=False, smoke=False):
 
     def batches(part):
         return DataLoader(
-            Clips(parts[part], job, cfg["frames"]),
+            datasets[part],
             batch_size=batch,
             shuffle=part == "train",
-            num_workers=cfg["workers"],
+            num_workers=0 if probe else cfg["workers"],
             pin_memory=True,
         )
 
-    for epoch in range(len(history), cfg["epochs"]):
+    for epoch in range(len(history), 1 if pilot else cfg["epochs"]):
         torch.manual_seed(job["seed"] + epoch)
         model.train()
         opt.zero_grad(set_to_none=True)
@@ -242,9 +275,16 @@ def run(idx, output, resume=False, smoke=False):
             },
         )
         print(history[-1], flush=True)
+    if pilot:
+        save(folder / "pilot.json", {"gpu": meta["gpu"], "validation": history[-1]})
+        return
     model.load_state_dict(
         torch.load(folder / "best.pt", map_location="cpu", weights_only=True)
     )
+    if probe:
+        datasets["test"] = embedded_dataset(
+            encoder, datasets["test"], device, folder, "test", cfg["workers"]
+        )
     metrics, results = evaluate(model, batches("test"), device)
     write_csv(folder / "test.csv", results, list(results[0]))
     save(folder / "metrics.json", metrics)
@@ -255,5 +295,11 @@ if __name__ == "__main__":
     parser.add_argument("--job", dest="idx", required=True, type=int)
     parser.add_argument("--output", type=Path, default=Path("runs"))
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--smoke", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--smoke", action="store_true")
+    modes.add_argument(
+        "--pilot",
+        action="store_true",
+        help="One validation-only epoch on a single available GPU. Excluded from paper results.",
+    )
     run(**vars(parser.parse_args()))
