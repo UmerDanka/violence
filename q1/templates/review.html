@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duplicate review · Q1</title>
+<link rel="stylesheet" href="/static/review.css">
+</head>
+<body>
+<header><div><strong><b>Q1</b> Video audit</strong><span class="secure">● &nbsp; Local session</span></div></header>
+<main>
+<section class="title"><div><small>DATA QUALITY / 01</small><h1>Duplicate review</h1></div>
+<div class="counter"><strong>{{ done }} / {{ total }}</strong> priority pairs reviewed
+<progress value="{{done}}" max="{{ total or 1 }}"></progress></div></section>
+<form class="bar">
+{% for key,label,choices in [
+('dataset','Dataset', [('all','All datasets')]+data.sources.keys()|list),
+('level','Queue',[('priority','Priority'),('broad','Other matches'),('all','All matches')]),
+('scope','Scope',[('all','All pairs'),('within','Within dataset'),('boundary','Across official split'),('cross','Cross-dataset')]),
+('status','Decision',[('pending','Pending'),('same','Same source'),('different','Different'),('all','All decisions')])] %}
+<label>{{label}}<select name="{{key}}">{% for choice in choices %}
+{% if choice is string %}{% set value=choice %}{% set text=sources[value].name %}
+{% else %}{% set value,text=choice %}{% endif %}
+<option value="{{value}}" {{'selected' if filters[key]==value}}>{{text}}</option>{% endfor %}</select></label>
+{% endfor %}<button>Apply filters</button>
+</form>
+{% if pair %}
+{% set decision=reviews.get(pair.id,{}) %}
+<article>
+<nav>
+<a href="{{url_for('home',i=(pos-1)%queue|length,**filters)}}">← Previous</a>
+<strong>{{pos+1}} of {{queue|length}}</strong>
+<a href="{{url_for('home',i=(pos+1)%queue|length,**filters)}}">Next →</a>
+</nav>
+<div class="evidence"><span>{{pair.hits}} matching samples</span><span>pHash &nbsp;<strong>{{pair.phash}}</strong></span><span>dHash &nbsp;<strong>{{pair.dhash}}</strong></span><span>Motion &nbsp;<strong>{{pair.motion}}</strong></span><span>Offset &nbsp;{{pair.offset}}</span></div>
+<p>Lower distances indicate closer matches. Group clips that show the same incident or share source footage. A shared camera angle alone is insufficient.</p>
+{% set visual=pair.a in permitted and pair.b in permitted %}
+<div class="compare">
+{% for id in (pair.a,pair.b) %}
+{% set r=clips[id] %}
+<section><small>{{'A' if loop.first else 'B'}} &nbsp; / &nbsp; {{sources[r.dataset].name}} &nbsp; · &nbsp; Tier {{sources[r.dataset].tier}}</small>
+<h3>{{r.rel_path.split('/')[-1]}}</h3>
+{% if visual %}
+<div class="frames">{% for n in range(5) %}<img src="/sample/{{id}}/{{n}}" alt="Sample {{n+1}}" class="frame f{{n}}">{% endfor %}</div>
+{% endif %}
+<p>{{'Violent' if r.label else 'Non-violent'}} &nbsp; · &nbsp; {{r.width}} × {{r.height}} &nbsp; · &nbsp; {{'%.2f'|format(r.frames/r.fps)}} s &nbsp; · &nbsp; {{r.official_split or 'No official split'}}</p>
+<code>{{r.rel_path}}</code>
+<p>Source group &nbsp; {{r.groups|join(', ') or 'Unknown'}}</p>
+<code>SHA-256 &nbsp; {{r.sha256}}</code></section>
+{% endfor %}</div>
+{% if visual %}
+<div class="scrub">Compare frame &nbsp; {% for n in range(5) %}<button type="button" data-index="{{n}}" class="{{'active' if n==2}}">{{10+n*20}}%</button>{% endfor %}</div>
+<script src="/static/review.js"></script>
+{% else %}<p class="notice">Metadata only. At least one clip is restricted. Leave uncertain matches pending.</p>{% endif %}
+<form method="post" action="{{url_for('review',key=pair.id,i=pos,**filters)}}">
+<input type="hidden" name="token" value="{{token}}">
+<label>Review note<input type="text" name="note" value="{{ decision.note or '' }}" maxlength="500" placeholder="Optional evidence for this decision"></label>
+<footer><strong>{{ {'same':'Same source','different':'Different','pending':'Pending'}[decision.get('decision','pending')] }}</strong>
+{% if decision %}<button name="decision" value="pending">Undo decision</button>{% endif %}
+<button name="decision" value="different">Different</button><button class="primary" name="decision" value="same">Same source</button></footer>
+</form>
+</article>
+{% else %}
+<article class="empty"><small>{{ data.rows|length }} VERIFIED CLIPS</small>
+<h2>{{ 'No pairs in this view' if data.rows else 'No audit loaded' }}</h2>
+<p>{{'Change the filters to see other decisions. Exact copies and known source groups stay linked automatically.' if data.rows else 'Run the audit and restart the dashboard.'}}</p>
+</article>
+{% endif %}
+{% if exact %}
+<h2>Exact copies</h2>
+<article>These files have identical SHA-256 checksums and stay in the same fold.
+{% for group in exact %}<p><code>{{group|join(" · ")}}</code></p>{% endfor %}</article>
+{% endif %}
+<h2>Source coverage</h2>
+<article class="coverage">{% for ds,cfg in sources.items() %}
+<div><strong>{{cfg.name}}</strong><span>Tier {{cfg.tier}}</span><span>{{ (cfg.counts|sum|string + ' clips indexed') if ds in data.sources else cfg.blocked or 'Awaiting audit' }}</span></div>
+{% endfor %}</article>
+<p>Reviews are stored locally. Run the split command after edits. Restart this session after a new audit.</p>
+</main></body></html>

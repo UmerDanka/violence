@@ -20,3 +20,21 @@ checkpoints/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local research workspace
+q1_violence_detection_project_plan.md
+runs/
+*.zip
+*.7z
+*.rar
+*.tar*
+*.mov
+*.webm
+*.m4v
+*.npy
+*.npz
+*.sqlite*
+*.docx
+.env
+.pytest_cache/
+.ruff_cache/
