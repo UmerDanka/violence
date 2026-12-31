@@ -1,0 +1,28 @@
+name: vioperu
+display_name: "VioPeru"
+dataset_tier: 2
+allow_visual_export: false
+license: "Research-only (metrics-only governance)"
+year: 2024
+domain: "municipal_street_cctv"
+role: "Small-data fine-tuning vs. zero-shot municipal street CCTV target"
+expected_clips: 280
+expected_counts:
+  non_violent: 140
+  violent: 140
+has_official_split: false
+official_split_counts: null
+multi_camera: false
+camera_notes: "~5 s; 10 native municipal street CCTV resolutions; excludes false_positives_validation directory."
+raw_dir: "data/raw/vioperu"
+h264_dir: "data/h264_cache/vioperu"
+manifest_path: "data/manifests/vioperu.json"
+split_csv: "data/splits/vioperu.csv"
+official_split_csv: null
+source:
+  type: "github"
+  repo: "hhuillcen/VioPeru"
+  revision: "cbd84b77469455fde4c796b2bac0f98e3d46c3a3"
+  url: "https://github.com/hhuillcen/VioPeru"
+  inventory_sha256: "6d16837bf6729be9525aa5477f58ad7e2ef5b8cabc58026039e7d98c5f32dc42"
+  status: "downloaded_local"

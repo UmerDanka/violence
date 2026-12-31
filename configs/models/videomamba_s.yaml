@@ -1,0 +1,22 @@
+name: videomamba_s
+display_name: "VideoMamba-S"
+wave: 1
+paradigm: "State-Space Model (SSM)"
+deployable_le_100m: true
+params_m: 25.4
+num_frames: 16
+input_size: 224
+mean: [0.485, 0.456, 0.406]
+std: [0.229, 0.224, 0.225]
+peak_lr: 5.0e-5
+weight_decay: 0.05
+grad_clip: 1.0
+drop_path: 0.1
+layer_decay: 0.75
+loader:
+  source: "huggingface_hub"
+  repo_id: "OpenGVLab/VideoMamba"
+  filename: "videomamba_s16_k400_f16_res224.pth"
+  upstream_repo: "https://github.com/OpenGVLab/VideoMamba"
+  linux_cuda_only: true
+notes: "Linear-time selective SSM paradigm. Requires mamba-ssm + causal-conv1d on Linux CUDA (SACF)."

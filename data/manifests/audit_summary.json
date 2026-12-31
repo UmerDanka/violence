@@ -1,0 +1,157 @@
+{
+  "candidates_by_detector": {
+    "phash": 33622
+  },
+  "cross_dataset_21_pairs": {
+    "airtlab/bus": {
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
+    },
+    "airtlab/hockey": {
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
+    },
+    "airtlab/rwf2000": {
+      "status": "not_yet_acquired"
+    },
+    "airtlab/scfd": {
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
+    },
+    "airtlab/vid": {
+      "status": "not_yet_acquired"
+    },
+    "airtlab/vioperu": {
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
+    },
+    "bus/hockey": {
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
+    },
+    "bus/rwf2000": {
+      "status": "not_yet_acquired"
+    },
+    "bus/scfd": {
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
+    },
+    "bus/vid": {
+      "status": "not_yet_acquired"
+    },
+    "bus/vioperu": {
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
+    },
+    "hockey/rwf2000": {
+      "status": "not_yet_acquired"
+    },
+    "hockey/scfd": {
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
+    },
+    "hockey/vid": {
+      "status": "not_yet_acquired"
+    },
+    "hockey/vioperu": {
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
+    },
+    "rwf2000/scfd": {
+      "status": "not_yet_acquired"
+    },
+    "rwf2000/vid": {
+      "status": "not_yet_acquired"
+    },
+    "rwf2000/vioperu": {
+      "status": "not_yet_acquired"
+    },
+    "scfd/vid": {
+      "status": "not_yet_acquired"
+    },
+    "scfd/vioperu": {
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
+    },
+    "vid/vioperu": {
+      "status": "not_yet_acquired"
+    }
+  },
+  "datasets_audited": [
+    "airtlab",
+    "bus",
+    "hockey",
+    "scfd",
+    "vioperu"
+  ],
+  "datasets_pending": [
+    "rwf2000",
+    "vid"
+  ],
+  "device_used": "cpu",
+  "dinov2_model": null,
+  "dinov2_status": "pending_sacf_gpu",
+  "exact_sha256_cross": {},
+  "exact_sha256_duplicate_groups": 4,
+  "exact_sha256_within": {
+    "hockey": 3,
+    "vioperu": 1
+  },
+  "fingerprint_version": "5x0-100:ph64:dh64:th64:v1",
+  "generated_at": "2026-12-31T13:25:49.303599+00:00",
+  "total_candidate_pairs": 33622,
+  "total_clips_audited": 3330,
+  "total_priority_pairs": 403,
+  "within_dataset": {
+    "airtlab": {
+      "candidate_pairs": 54,
+      "exact_sha256_groups": 0,
+      "official_split_boundary_candidates": 0,
+      "priority_pairs": 2
+    },
+    "bus": {
+      "candidate_pairs": 33115,
+      "exact_sha256_groups": 0,
+      "official_split_boundary_candidates": 11342,
+      "priority_pairs": 367
+    },
+    "hockey": {
+      "candidate_pairs": 13,
+      "exact_sha256_groups": 3,
+      "official_split_boundary_candidates": 0,
+      "priority_pairs": 2
+    },
+    "scfd": {
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "official_split_boundary_candidates": 0,
+      "priority_pairs": 0
+    },
+    "vioperu": {
+      "candidate_pairs": 440,
+      "exact_sha256_groups": 1,
+      "official_split_boundary_candidates": 62,
+      "priority_pairs": 32
+    }
+  }
+}

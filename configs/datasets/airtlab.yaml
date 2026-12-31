@@ -1,0 +1,28 @@
+name: airtlab
+display_name: "AIRTLab"
+dataset_tier: 1
+allow_visual_export: true
+license: "CC BY 4.0"
+year: 2020
+domain: "indoor_fixed_cctv"
+role: "Hard benign false-positive & dual-camera grouping benchmark + Tier-1 visuals"
+expected_clips: 350
+expected_counts:
+  non_violent: 120
+  violent: 230
+has_official_split: false
+official_split_counts: null
+multi_camera: true
+camera_notes: "Dual-view (cam1/cam2, 175 paired events); 1920x1080 16:9 @ 30 FPS."
+raw_dir: "data/raw/airtlab"
+h264_dir: "data/h264_cache/airtlab"
+manifest_path: "data/manifests/airtlab.json"
+split_csv: "data/splits/airtlab.csv"
+official_split_csv: null
+source:
+  type: "github"
+  repo: "airtlab/A-Dataset-for-Automatic-Violence-Detection-in-Videos"
+  revision: "1f7747e104301ccaa82ef5a2f6804b51ced1c398"
+  url: "https://github.com/airtlab/A-Dataset-for-Automatic-Violence-Detection-in-Videos"
+  inventory_sha256: "fcca3939cbe344e04a00cff1b823cadf0d0e6a45f221f56df386bc6052219a92"
+  status: "downloaded_local"

@@ -1,0 +1,21 @@
+name: video_swin_t
+display_name: "Video Swin-T"
+wave: 2
+paradigm: "Shifted-Window ViT"
+deployable_le_100m: true
+params_m: 28.0
+num_frames: 16
+input_size: 224
+mean: [0.485, 0.456, 0.406]
+std: [0.229, 0.224, 0.225]
+peak_lr: 5.0e-5
+weight_decay: 0.05
+grad_clip: 1.0
+drop_path: 0.1
+layer_decay: 1.0
+loader:
+  source: "torchvision"
+  entrypoint: "swin3d_t"
+  weights: "Swin3D_T_Weights.KINETICS400_V1"
+  linux_cuda_only: false
+notes: "Pure PyTorch hierarchical shifted-window ViT contrast."

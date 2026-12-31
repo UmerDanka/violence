@@ -1,0 +1,28 @@
+name: scfd
+display_name: "SCFD"
+dataset_tier: 2
+allow_visual_export: false
+license: "Research-only (metrics-only governance)"
+year: 2019
+domain: "real_world_cctv"
+role: "Small-data fine-tuning vs. zero-shot target + Phase 2 Fold-0 smoke test dataset"
+expected_clips: 300
+expected_counts:
+  non_violent: 150
+  violent: 150
+has_official_split: false
+official_split_counts: null
+multi_camera: false
+camera_notes: "~2 s; 19 native CCTV resolutions (~67% 16:9); author videos.txt provides YouTube source groups."
+raw_dir: "data/raw/scfd"
+h264_dir: "data/h264_cache/scfd"
+manifest_path: "data/manifests/scfd.json"
+split_csv: "data/splits/scfd.csv"
+official_split_csv: null
+source:
+  type: "github"
+  repo: "seymanurakti/fight-detection-surv-dataset"
+  revision: "ff83b7c521e5ca4eb67a212cc42dbc54f39d6290"
+  url: "https://github.com/seymanurakti/fight-detection-surv-dataset"
+  inventory_sha256: "f98841076bac3745d827797d5b270f2e1aa85cf9589fd3f72f82ae7a595f7dfd"
+  status: "downloaded_local"

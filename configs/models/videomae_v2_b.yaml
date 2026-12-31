@@ -1,0 +1,24 @@
+name: videomae_v2_b
+display_name: "VideoMAE V2-B"
+wave: 1
+paradigm: "Masked Reconstruction SSL (Base)"
+deployable_le_100m: true
+params_m: 86.2
+num_frames: 16
+input_size: 224
+patch_size: 16
+tubelet_size: 2
+mean: [0.485, 0.456, 0.406]
+std: [0.229, 0.224, 0.225]
+peak_lr: 5.0e-5
+weight_decay: 0.05
+grad_clip: 1.0
+drop_path: 0.1
+layer_decay: 0.75
+loader:
+  source: "huggingface_hub"
+  repo_id: "OpenGVLab/VideoMAE2"
+  filename: "distill/vit_b_k710_dl_from_giant.pth"
+  upstream_repo: "https://github.com/OpenGVLab/VideoMAEv2"
+  linux_cuda_only: false
+notes: "Mid-tier masked reconstruction SSL & S-vs-B scaling check."

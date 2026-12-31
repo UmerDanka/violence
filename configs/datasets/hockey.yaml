@@ -1,0 +1,30 @@
+name: hockey
+display_name: "Hockey Fight"
+dataset_tier: 3
+allow_visual_export: false
+license: "Research-only legacy broadcast control (metrics-only governance)"
+year: 2011
+domain: "nhl_broadcast_sports"
+role: "Legacy continuity + broadcast domain-shift & static single-frame shortcut stress test"
+expected_clips: 1000
+expected_counts:
+  non_violent: 500
+  violent: 500
+has_official_split: false
+official_split_counts: null
+multi_camera: false
+camera_notes: "~1.64 s (~41f @ 25 FPS); uniform 360x288 (5:4) NHL broadcast."
+raw_dir: "data/raw/hockey"
+h264_dir: "data/h264_cache/hockey"
+manifest_path: "data/manifests/hockey.json"
+split_csv: "data/splits/hockey.csv"
+official_split_csv: null
+source:
+  type: "academic_torrents"
+  infohash: "38d9ed996a5a75a039b84cf8a137be794e7cee89"
+  torrent_url: "https://academictorrents.com/download/38d9ed996a5a75a039b84cf8a137be794e7cee89.torrent"
+  archive_name: "HockeyFights.zip"
+  archive_size_bytes: 171330668
+  original_url: "https://visilab.etsii.uclm.es/personas/oscar/FightDetection/HockeyFights.zip"
+  provenance_note: "Original UCLM host returns HTTP 404; acquired via Academic Torrents mirror strictly headless metrics-only."
+  status: "pending_download"

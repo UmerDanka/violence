@@ -1,0 +1,214 @@
+{
+  "datasets": {
+    "airtlab": {
+      "codecs": {
+        "h264:High:L40:yuv420p": 350
+      },
+      "compliance_counts": {
+        "compliant": 350
+      },
+      "num_frames_max": 434,
+      "num_frames_min": 74,
+      "probe_error_samples": [],
+      "probe_errors": 0,
+      "standardization_counts": {},
+      "standardization_error_samples": [],
+      "standardization_errors": 0,
+      "top_resolutions": [
+        [
+          "1920x1080",
+          350
+        ]
+      ],
+      "total_clips": 350,
+      "unique_resolutions": 1
+    },
+    "bus": {
+      "codecs": {
+        "h264:High:L13:yuv420p": 516,
+        "h264:High:L31:yuv420p": 432,
+        "h264:High:L32:yuv420p": 452
+      },
+      "compliance_counts": {
+        "compliant": 1400
+      },
+      "num_frames_max": 48,
+      "num_frames_min": 16,
+      "probe_error_samples": [],
+      "probe_errors": 0,
+      "standardization_counts": {},
+      "standardization_error_samples": [],
+      "standardization_errors": 0,
+      "top_resolutions": [
+        [
+          "352x288",
+          516
+        ],
+        [
+          "1280x960",
+          452
+        ],
+        [
+          "960x540",
+          432
+        ]
+      ],
+      "total_clips": 1400,
+      "unique_resolutions": 3
+    },
+    "hockey": {
+      "codecs": {
+        "mpeg4:Simple Profile:L3:yuv420p": 1000
+      },
+      "compliance_counts": {
+        "transcode_h264": 1000
+      },
+      "num_frames_max": 49,
+      "num_frames_min": 40,
+      "probe_error_samples": [],
+      "probe_errors": 0,
+      "standardization_counts": {
+        "transcode_h264": 1000
+      },
+      "standardization_error_samples": [],
+      "standardization_errors": 0,
+      "top_resolutions": [
+        [
+          "360x288",
+          1000
+        ]
+      ],
+      "total_clips": 1000,
+      "unique_resolutions": 1
+    },
+    "scfd": {
+      "codecs": {
+        "h264:Constrained Baseline:L30:yuv420p": 6,
+        "h264:Constrained Baseline:L40:yuv420p": 1,
+        "h264:High:L12:yuv420p": 11,
+        "h264:High:L13:yuv420p": 8,
+        "h264:High:L21:yuv420p": 32,
+        "h264:High:L22:yuv420p": 22,
+        "h264:High:L30:yuv420p": 138,
+        "h264:High:L31:yuv420p": 72,
+        "h264:High:L40:yuv420p": 10
+      },
+      "compliance_counts": {
+        "compliant": 300
+      },
+      "num_frames_max": 142,
+      "num_frames_min": 20,
+      "probe_error_samples": [],
+      "probe_errors": 0,
+      "standardization_counts": {},
+      "standardization_error_samples": [],
+      "standardization_errors": 0,
+      "top_resolutions": [
+        [
+          "640x360",
+          86
+        ],
+        [
+          "1280x720",
+          69
+        ],
+        [
+          "480x360",
+          48
+        ],
+        [
+          "704x480",
+          15
+        ],
+        [
+          "320x240",
+          15
+        ],
+        [
+          "626x360",
+          11
+        ],
+        [
+          "1920x1080",
+          11
+        ],
+        [
+          "640x314",
+          9
+        ],
+        [
+          "450x360",
+          6
+        ],
+        [
+          "636x360",
+          6
+        ]
+      ],
+      "total_clips": 300,
+      "unique_resolutions": 19
+    },
+    "vioperu": {
+      "codecs": {
+        "h264:High:L51:yuv420p": 280
+      },
+      "compliance_counts": {
+        "remux_mp4": 280
+      },
+      "num_frames_max": 219,
+      "num_frames_min": 75,
+      "probe_error_samples": [],
+      "probe_errors": 0,
+      "standardization_counts": {
+        "cached": 280
+      },
+      "standardization_error_samples": [],
+      "standardization_errors": 0,
+      "top_resolutions": [
+        [
+          "1280x720",
+          194
+        ],
+        [
+          "1920x1080",
+          21
+        ],
+        [
+          "426x240",
+          20
+        ],
+        [
+          "400x224",
+          14
+        ],
+        [
+          "848x480",
+          9
+        ],
+        [
+          "426x236",
+          7
+        ],
+        [
+          "400x220",
+          4
+        ],
+        [
+          "720x404",
+          4
+        ],
+        [
+          "640x480",
+          4
+        ],
+        [
+          "1920x1084",
+          3
+        ]
+      ],
+      "total_clips": 280,
+      "unique_resolutions": 10
+    }
+  },
+  "generated_at": "2026-12-31T13:14:53.268636+00:00"
+}

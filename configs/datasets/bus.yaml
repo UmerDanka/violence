@@ -1,0 +1,33 @@
+name: bus
+display_name: "Bus Violence"
+dataset_tier: 1
+allow_visual_export: true
+license: "CC BY-NC 4.0"
+year: 2022
+domain: "moving_bus_cctv"
+role: "Primary consented CCTV anchor + Official 80/20 audit + Tier-1 qualitative visuals"
+expected_clips: 1400
+expected_counts:
+  non_violent: 700
+  violent: 700
+has_official_split: true
+official_split_counts:
+  train: 1120
+  test: 280
+multi_camera: true
+camera_notes: "3 synchronized cameras at 25 FPS (2 corner 960x540 16:9 + 1 fisheye 1280x960 4:3); 16-48 frames."
+raw_dir: "data/raw/bus"
+h264_dir: "data/h264_cache/bus"
+manifest_path: "data/manifests/bus.json"
+split_csv: "data/splits/bus.csv"
+official_split_csv: "data/splits/bus_official.csv"
+source:
+  type: "zenodo"
+  record_id: "7044203"
+  doi: "10.5281/zenodo.7044203"
+  url: "https://zenodo.org/records/7044203"
+  download_url: "https://zenodo.org/api/records/7044203/files/bus-violence.zip/content"
+  archive_md5: "e2cf7e55ac63b20bda485186249f4b60"
+  archive_sha256: "8b7c70a3149b9515648a82e496427b4de7b0df3b175dc9d403ae20e8ccf0702b"
+  inventory_sha256: "a703ae4629c3424144b4af61bc75a39441da1f128091c902950f2313d2c3a311"
+  status: "downloaded_local"

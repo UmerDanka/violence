@@ -1,41 +1,60 @@
-# Python
+# Python & environments
 __pycache__/
 *.py[cod]
+*$py.class
 .venv/
 venv/
 *.egg-info/
+.pytest_cache/
+.ruff_cache/
+.env
 
-# Datasets & model weights
-datasets/
-data/
+# Raw videos, caches, incoming downloads, and private review artifacts
+/datasets/
+data/raw/
+data/incoming/
+data/h264_cache/
+data/cache/
+data/drafts/
+data/private/
+data/features/
+data/reviews.json
+data/bus_events.csv
+data/review.log
+data/*.json
+
+# Model checkpoints & temporary run outputs
 checkpoints/
+runs/
+results/logits/
+results/checkpoints/
+
+# Media, archives, torrents, and binary weights (never commit)
+*.mp4
+*.avi
+*.mkv
+*.mov
+*.webm
+*.m4v
+*.zip
+*.7z
+*.7z.*
+*.rar
+*.tar*
+*.torrent
 *.pt
 *.pth
-*.avi
-*.mp4
-*.mkv
+*.ckpt
+*.safetensors
+*.bin
+*.onnx
+*.npy
+*.npz
+*.sqlite*
 
 # OS / IDE
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
-
-# Local research workspace
-q1_violence_detection_project_plan.md
-runs/
-*.zip
-*.7z
-*.rar
-*.tar*
-*.mov
-*.webm
-*.m4v
-*.npy
-*.npz
-*.sqlite*
 *.docx
-.env
-.pytest_cache/
-.ruff_cache/
-docs/plan.md

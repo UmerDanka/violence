@@ -1,0 +1,21 @@
+name: mvitv2_s
+display_name: "MViTv2-S"
+wave: 1
+paradigm: "Hierarchical Pooling ViT"
+deployable_le_100m: true
+params_m: 34.2
+num_frames: 16
+input_size: 224
+mean: [0.45, 0.45, 0.45]
+std: [0.225, 0.225, 0.225]
+peak_lr: 5.0e-5
+weight_decay: 0.05
+grad_clip: 1.0
+drop_path: 0.1
+layer_decay: 1.0
+loader:
+  source: "torchvision"
+  entrypoint: "mvit_v2_s"
+  weights: "MViT_V2_S_Weights.KINETICS400_V1"
+  linux_cuda_only: false
+notes: "Supervised multiscale hierarchical pooling ViT."

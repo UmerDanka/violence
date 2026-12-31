@@ -1,0 +1,225 @@
+{
+  "cross_dataset_exclusions": 0,
+  "datasets": {
+    "airtlab": {
+      "blockers": [
+        "Priority pairs pending manual review: 2"
+      ],
+      "clips": 350,
+      "clusters": 175,
+      "files": {
+        "grouped": {
+          "frozen": false,
+          "path": "data/drafts/airtlab.csv",
+          "sha256": "b2e7413f93f9b0a17a726f84e606d66b5074cbbcee607c2e5bcfe35f0e59ff62"
+        }
+      },
+      "folds_nv_v": [
+        [
+          24,
+          46
+        ],
+        [
+          24,
+          46
+        ],
+        [
+          24,
+          46
+        ],
+        [
+          24,
+          46
+        ],
+        [
+          24,
+          46
+        ]
+      ],
+      "official_split_audit": {},
+      "unique_sha256": 350
+    },
+    "bus": {
+      "blockers": [
+        "Priority pairs pending manual review: 367",
+        "Missing verified multi-camera event_id map (data/bus_events.csv)"
+      ],
+      "clips": 1400,
+      "clusters": 1400,
+      "files": {
+        "grouped": {
+          "frozen": false,
+          "path": "data/drafts/bus.csv",
+          "sha256": "c6f483f365a33d21c6922bf84a19c9b4c6df954729e43f92c0723d560f7a6d1c"
+        },
+        "official": {
+          "frozen": false,
+          "path": "data/drafts/bus_official.csv",
+          "sha256": "0603514ec40aee37bd8b1a91cd13c4ea12d8a602120f96623219bf77c6b69964"
+        }
+      },
+      "folds_nv_v": [
+        [
+          140,
+          140
+        ],
+        [
+          140,
+          140
+        ],
+        [
+          140,
+          140
+        ],
+        [
+          140,
+          140
+        ],
+        [
+          140,
+          140
+        ]
+      ],
+      "official_split_audit": {
+        "confirmed_affected_test_clips": 0,
+        "confirmed_leakage_fraction": 0.0,
+        "confirmed_shared_clusters": 0,
+        "provisional": true,
+        "test_clips": 280,
+        "train_clips": 1120,
+        "unresolved_cross_split_priority_pairs": 134
+      },
+      "unique_sha256": 1400
+    },
+    "hockey": {
+      "blockers": [
+        "Priority pairs pending manual review: 2"
+      ],
+      "clips": 1000,
+      "clusters": 997,
+      "files": {
+        "grouped": {
+          "frozen": false,
+          "path": "data/drafts/hockey.csv",
+          "sha256": "031a19fbda848e397990836fe2b550d949607c666c744d371d8242a0bc75d6e0"
+        }
+      },
+      "folds_nv_v": [
+        [
+          100,
+          100
+        ],
+        [
+          100,
+          100
+        ],
+        [
+          100,
+          100
+        ],
+        [
+          100,
+          100
+        ],
+        [
+          100,
+          100
+        ]
+      ],
+      "official_split_audit": {},
+      "unique_sha256": 997
+    },
+    "scfd": {
+      "blockers": [],
+      "clips": 300,
+      "clusters": 44,
+      "files": {
+        "grouped": {
+          "frozen": true,
+          "path": "data/splits/scfd.csv",
+          "sha256": "b54b7eba042d09b5be9c59ec39aaec9d7dcbcad6a8fcd489d5d684f0be1d095e"
+        }
+      },
+      "folds_nv_v": [
+        [
+          37,
+          26
+        ],
+        [
+          33,
+          28
+        ],
+        [
+          30,
+          30
+        ],
+        [
+          25,
+          34
+        ],
+        [
+          25,
+          32
+        ]
+      ],
+      "official_split_audit": {},
+      "unique_sha256": 300
+    },
+    "vioperu": {
+      "blockers": [
+        "Priority pairs pending manual review: 32"
+      ],
+      "clips": 280,
+      "clusters": 279,
+      "files": {
+        "grouped": {
+          "frozen": false,
+          "path": "data/drafts/vioperu.csv",
+          "sha256": "612d530d102d733e2bae89e2d85671cc49e53adef21fdb30036476507be0bdb1"
+        }
+      },
+      "folds_nv_v": [
+        [
+          28,
+          28
+        ],
+        [
+          28,
+          28
+        ],
+        [
+          28,
+          28
+        ],
+        [
+          28,
+          28
+        ],
+        [
+          28,
+          28
+        ]
+      ],
+      "official_split_audit": {},
+      "unique_sha256": 279
+    }
+  },
+  "generated_at": "2026-12-31T13:26:04.318137+00:00",
+  "missing_datasets": [
+    "rwf2000",
+    "vid"
+  ],
+  "schema": [
+    "video_id",
+    "rel_path",
+    "label",
+    "cluster_id",
+    "fold",
+    "official_split",
+    "width",
+    "height",
+    "fps",
+    "num_frames",
+    "sha256"
+  ]
+}

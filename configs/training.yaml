@@ -1,0 +1,67 @@
+# Shared outer training protocol (Q1_Violence_Detection_Project_Plan.md Section 4B)
+num_classes: 2
+
+optimizer:
+  name: adamw
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+
+schedule:
+  name: cosine
+  epochs: 25
+  warmup_epochs: 2
+  eta_min: 1.0e-6
+
+batching:
+  effective_batch_size: 16
+  drop_last: false
+
+precision:
+  dtype: bf16
+  sdpa: flash
+
+reproducibility:
+  seed: 42
+  stability_seeds: [42, 43, 44]
+  deterministic: false
+
+early_stopping:
+  monitor: val_macro_f1
+  mode: max
+  tie_break: val_ce_loss
+  tie_break_mode: min
+  patience: 7
+  saturation_guard:
+    enabled: true
+    val_macro_f1_gte: 0.9999
+    loss_lt: 1.0e-3
+    consecutive_epochs: 2
+
+augmentation:
+  horizontal_flip_p: 0.5
+  color_jitter:
+    brightness: 0.2
+    contrast: 0.2
+    saturation: 0.2
+    hue: 0.05
+  random_resized_crop: false
+
+inference:
+  temporal_clips: 1
+  spatial_crops: 1
+  multi_crop: false
+
+cv_protocol:
+  name: rotating_60_20_20_grouped_5fold
+  n_folds: 5
+  test_fold: k
+  val_fold: "(k + 1) % 5"
+  train_folds: "remaining 3 folds"
+
+hardware_profiling:
+  target_gpu: "NVIDIA L4"
+  alternative_gpu: "NVIDIA L40S"
+  decoder: "PyNvVideoCodec"
+  warmup_clips: 16
+  batch_sizes: [1, 4, 8, 16]
+  prevalences: [0.01, 0.001]

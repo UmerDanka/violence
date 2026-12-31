@@ -1,0 +1,23 @@
+name: internvideo_next_b
+display_name: "InternVideo-Next-B"
+wave: 2
+paradigm: "Diffusion / EPD Foundation"
+deployable_le_100m: true
+params_m: 91.0
+num_frames: 16
+input_size: 224
+patch_size: 14
+tubelet_size: 2
+mean: [0.485, 0.456, 0.406]
+std: [0.229, 0.224, 0.225]
+peak_lr: 5.0e-5
+weight_decay: 0.05
+grad_clip: 1.0
+drop_path: 0.1
+layer_decay: 0.75
+loader:
+  source: "huggingface_hub"
+  repo_id: "revliter/internvideo_next_base_p14_res224_f16"
+  upstream_repo: "https://github.com/OpenGVLab/InternVideo"
+  linux_cuda_only: false
+notes: "OpenGVLab Encoder-Predictor-Decoder (EPD) diffusion foundation paradigm at 224x224."

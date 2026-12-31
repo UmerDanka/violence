@@ -1,0 +1,29 @@
+name: vid
+display_name: "VID (2024)"
+dataset_tier: 1
+allow_visual_export: true
+license: "CC0 1.0"
+year: 2024
+domain: "handheld_smartphone_and_cctv"
+role: "Primary consented cross-view / handheld generalization benchmark + Tier-1 visuals"
+expected_clips: 3020
+expected_counts:
+  non_violent: 1510
+  violent: 1510
+has_official_split: false
+official_split_counts: null
+multi_camera: false
+camera_notes: "Predominantly handheld smartphone + ~20 CCTV; face-blurred; 3-12 s; 72 REC-approved participants."
+raw_dir: "data/raw/vid"
+h264_dir: "data/h264_cache/vid"
+manifest_path: "data/manifests/vid.json"
+split_csv: "data/splits/vid.csv"
+official_split_csv: null
+source:
+  type: "harvard_dataverse"
+  doi: "doi:10.7910/DVN/N4LNZD"
+  api_url: "https://dataverse.harvard.edu/api/datasets/:persistentId/versions/2.0"
+  url: "https://doi.org/10.7910/DVN/N4LNZD"
+  reference: "Data in Brief Vol. 57 (2024), PMC11951989"
+  status: "deferred_dataverse_jan_2027"
+  notes: "Harvard Dataverse temporarily offline (Dec 22, 2026 cybersecurity recess). Retry week of Jan 4, 2027."

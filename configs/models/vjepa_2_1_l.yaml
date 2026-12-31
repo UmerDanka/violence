@@ -1,0 +1,27 @@
+name: vjepa_2_1_l
+display_name: "V-JEPA 2.1-L"
+wave: 3
+paradigm: "Latent-Prediction SSL (Large Ceiling)"
+deployable_le_100m: false
+anchor_datasets_only: [rwf2000, bus]
+params_m: 304.7
+num_frames: 16
+input_size: 384
+patch_size: 16
+tubelet_size: 2
+mean: [0.485, 0.456, 0.406]
+std: [0.229, 0.224, 0.225]
+peak_lr: 3.0e-5
+weight_decay: 0.05
+grad_clip: 1.0
+drop_path: 0.1
+layer_decay: 0.75
+loader:
+  source: "facebook_vjepa2"
+  hub_repo: "facebookresearch/vjepa2:204698b45b3712590f06245fbfba32d3be539812"
+  entrypoint: "vjepa2_1_vit_large_384"
+  weights_url: "https://dl.fbaipublicfiles.com/vjepa2/vjepa2_1_vitl_dist_vitG_384.pt"
+  weights_sha256: null
+  state_dict_key: "ema_encoder"
+  linux_cuda_only: false
+notes: "Optional Wave-3 anchor ceiling (RWF-2000 + Bus Violence only) and server cascade Stage-2."
