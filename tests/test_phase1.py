@@ -110,3 +110,66 @@ def test_tracked_manifests_and_splits_have_no_absolute_paths() -> None:
             text = p.read_text(encoding="utf-8")
             for tok in forbidden:
                 assert tok not in text, f"Absolute path fragment '{tok}' found in {p}"
+
+
+def test_temporal_deltas_zero_safe_no_nan() -> None:
+    import numpy as np
+
+    from src.audit.dedup import compute_temporal_deltas
+
+    # Static clip (identical keyframes) + dynamic clip
+    embs = np.zeros((2, 5, 8), dtype=np.float32)
+    embs[0, :, 0] = 1.0
+    for t in range(5):
+        v = np.zeros(8, dtype=np.float32)
+        v[t] = 1.0
+        embs[1, t] = v
+    deltas = compute_temporal_deltas(embs)
+    assert deltas.shape == (2, 4, 8)
+    assert np.isfinite(deltas).all()
+    assert np.allclose(deltas[0], 0.0)
+    norms_dyn = np.linalg.norm(deltas[1], axis=-1)
+    assert np.allclose(norms_dyn, 1.0, atol=1e-5)
+
+
+def test_calibration_sample_excludes_tier2_tier3() -> None:
+    from src.audit.calibrate import build_calibration_sample
+
+    pairs = [
+        {"id": "p1", "a": "a1", "b": "b1", "dataset_a": "vioperu", "dataset_b": "vioperu", "is_cross_dataset": False, "zone": "review_candidate", "dup_score": 0.9},
+        {"id": "p2", "a": "a2", "b": "b2", "dataset_a": "hockey", "dataset_b": "hockey", "is_cross_dataset": False, "zone": "auto_link", "dup_score": 0.99},
+        {"id": "p3", "a": "a3", "b": "b3", "dataset_a": "bus", "dataset_b": "rwf2000", "is_cross_dataset": True, "zone": "review_candidate", "dup_score": 0.85},
+        {"id": "p4", "a": "a4", "b": "b4", "dataset_a": "bus", "dataset_b": "bus", "is_cross_dataset": False, "zone": "auto_link", "dup_score": 0.96},
+        {"id": "p5", "a": "a5", "b": "b5", "dataset_a": "airtlab", "dataset_b": "airtlab", "is_cross_dataset": False, "zone": "review_candidate", "dup_score": 0.65},
+    ]
+    lookup = {
+        "a4": {"official_split": "train"},
+        "b4": {"official_split": "test"},
+        "a5": {"official_split": ""},
+        "b5": {"official_split": ""},
+    }
+    sample = build_calibration_sample(pairs, lookup, n_total=10, seed=42)
+    ids = {p["id"] for p in sample}
+    assert ids == {"p4", "p5"}
+
+
+def test_calibration_fit_selects_leakage_averse_threshold() -> None:
+    from src.audit.calibrate import fit_calibration
+
+    sample_pairs = [
+        {"id": f"pos_{i}", "dup_score": 0.70 + 0.03 * i, "zone": "auto_link" if i >= 4 else "review_candidate", "stratum": "high_review"}
+        for i in range(6)
+    ] + [
+        {"id": f"neg_{i}", "dup_score": 0.20 + 0.06 * i, "zone": "background_only", "stratum": "hard_negative_bg"}
+        for i in range(6)
+    ]
+    labels = {f"pos_{i}": {"decision": "same"} for i in range(6)} | {
+        f"neg_{i}": {"decision": "different"} for i in range(6)
+    }
+    report = fit_calibration(sample_pairs, labels, target_recall=0.98)
+    assert report["positive_same"] == 6
+    assert report["negative_different"] == 6
+    assert report["metrics_at_tau_star"]["recall"] >= 0.98
+    assert report["metrics_at_tau_star"]["precision"] == 1.0
+    assert report["roc_auc"] == 1.0
+    assert report["auto_link_audit"]["precision"] == 1.0

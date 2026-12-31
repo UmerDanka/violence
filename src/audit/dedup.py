@@ -1,6 +1,8 @@
 """Headless two-level deduplication: SHA-256 + 5-keyframe pHash/dHash + DINOv2 ViT-B/14.
 
-All frame decoding happens purely in RAM. ZERO image files are written to disk.
+Includes Temporal-Delta DINOv2 (e_{t+1} - e_t) to cancel static CCTV backgrounds,
+composite dup_score in [0, 1], and 3-zone triage (auto_link / review_candidate /
+background_only). All frame decoding happens purely in RAM; ZERO images written to disk.
 """
 
 from __future__ import annotations
@@ -91,6 +93,68 @@ def compute_fingerprint(row: dict[str, Any]) -> dict[str, Any]:
     return fp
 
 
+def compute_temporal_deltas(embs: np.ndarray, eps: float = 1e-8) -> np.ndarray:
+    """Compute zero-safe L2-normalized temporal deltas from (N, 5, D) embeddings.
+
+    Returns array of shape (N, 4, D). When consecutive keyframes are identical
+    (zero delta), the delta vector remains all zeros without producing NaN.
+    """
+    deltas = embs[:, 1:, :] - embs[:, :-1, :]
+    norms = np.linalg.norm(deltas, axis=-1, keepdims=True)
+    return np.where(norms > eps, deltas / np.maximum(norms, eps), 0.0).astype(np.float32)
+
+
+def compute_dup_score(
+    phash: float,
+    dhash: float,
+    motion: float,
+    dino_aligned_cos: float | None,
+    dino_delta_cos: float | None,
+) -> float:
+    """Deterministic composite duplicate score in [0, 1]."""
+    ph_sim = max(0.0, 1.0 - phash / 32.0)
+    dh_sim = max(0.0, 1.0 - dhash / 32.0)
+    mot_sim = max(0.0, 1.0 - motion / 40.0)
+    if dino_aligned_cos is not None and dino_delta_cos is not None:
+        sem_sim = max(0.0, (dino_aligned_cos - 0.70) / 0.30)
+        delta_sim = max(0.0, (dino_delta_cos + 0.20) / 1.20)
+        score = 0.40 * sem_sim + 0.25 * delta_sim + 0.20 * mot_sim + 0.15 * 0.5 * (ph_sim + dh_sim)
+    else:
+        score = 0.55 * mot_sim + 0.45 * 0.5 * (ph_sim + dh_sim)
+    return round(float(min(1.0, max(0.0, score))), 4)
+
+
+def classify_zone(
+    is_cross: bool,
+    phash: float,
+    dhash: float,
+    motion: float,
+    dino_aligned_cos: float | None,
+    dino_delta_cos: float | None,
+    dup_score: float,
+) -> str:
+    """3-zone triage: 'auto_link', 'review_candidate', or 'background_only'."""
+    if dino_aligned_cos is not None and dino_delta_cos is not None:
+        if (
+            dino_aligned_cos >= 0.985
+            and dino_delta_cos >= 0.65
+            and max(phash, dhash) <= 4.0
+            and motion <= 18.0
+        ):
+            return "auto_link"
+        if (
+            is_cross
+            or dup_score >= 0.55
+            or (dino_aligned_cos >= 0.94 and (dino_delta_cos >= 0.35 or motion <= 22.0))
+        ):
+            return "review_candidate"
+        return "background_only"
+    # Fallback when DINOv2 is skipped
+    if is_cross or motion <= 20.0 or max(phash, dhash) <= 2.0:
+        return "review_candidate"
+    return "background_only"
+
+
 def _load_dinov2(device: torch.device) -> torch.nn.Module:
     import timm
 
@@ -109,7 +173,7 @@ def _load_dinov2(device: torch.device) -> torch.nn.Module:
 
 @torch.no_grad()
 def extract_dinov2_embeddings(
-    rows: list[dict[str, Any]], device: torch.device, batch_clips: int = 8
+    rows: list[dict[str, Any]], device: torch.device, batch_clips: int = 16
 ) -> np.ndarray:
     """Return (N, 5, 768) L2-normalized float32 embeddings (cached per SHA-256)."""
     DINO_DIR.mkdir(parents=True, exist_ok=True)
@@ -132,7 +196,7 @@ def extract_dinov2_embeddings(
 
     print(
         f"[DINOv2] Extracting {len(missing_indices)}/{n} clips on {device} "
-        f"({DINO_MODEL_NAME}) ...",
+        f"({DINO_MODEL_NAME}, batch_clips={batch_clips}) ...",
         flush=True,
     )
     model = _load_dinov2(device)
@@ -141,21 +205,17 @@ def extract_dinov2_embeddings(
         path = resolve_preferred_video(rows[idx])
         frames, _ = decode_5_keyframes(path)
         arr = np.stack(
-            [
-                cv2.resize(f, (224, 224), interpolation=cv2.INTER_AREA)
-                for f in frames
-            ],
+            [cv2.resize(f, (224, 224), interpolation=cv2.INTER_AREA) for f in frames],
             axis=0,
         ).astype(np.float32) / 255.0
         arr = (arr - IMAGENET_MEAN) / IMAGENET_STD
-        # (5, 3, 224, 224)
         return idx, np.transpose(arr, (0, 3, 1, 2))
 
     dtype = torch.float16 if device.type == "cuda" else torch.float32
     done = 0
     for start in range(0, len(missing_indices), batch_clips):
         chunk = missing_indices[start : start + batch_clips]
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        with ThreadPoolExecutor(max_workers=6) as pool:
             prepped = list(pool.map(_prep_clip, chunk))
         batch_np = np.concatenate([x for _, x in prepped], axis=0)
         x = torch.from_numpy(batch_np).to(device=device, dtype=dtype, non_blocking=True)
@@ -166,9 +226,33 @@ def extract_dinov2_embeddings(
             out[idx] = feats[k]
             np.save(DINO_DIR / f"{rows[idx]['sha256']}.npy", feats[k].astype(np.float16))
         done += len(chunk)
-        if done % 200 == 0 or done == len(missing_indices):
+        if done % 240 == 0 or done == len(missing_indices):
             print(f"  [DINOv2] {done}/{len(missing_indices)} clips embedded", flush=True)
     return out
+
+
+def _aligned_dinov2_metrics(
+    emb_a: np.ndarray,
+    emb_b: np.ndarray,
+    delta_a: np.ndarray,
+    delta_b: np.ndarray,
+    shift: int,
+) -> tuple[float, float, float]:
+    """Return (aligned_mean_cos, aligned_min_cos, aligned_delta_cos) at a given shift."""
+    x_start = max(shift, 0)
+    y_start = max(-shift, 0)
+    length = 5 - abs(shift)
+    frame_cos = (emb_a[x_start : x_start + length] * emb_b[y_start : y_start + length]).sum(axis=-1)
+    aligned_mean = float(frame_cos.mean())
+    aligned_min = float(frame_cos.min())
+
+    d_len = length - 1
+    if d_len > 0:
+        d_cos = (delta_a[x_start : x_start + d_len] * delta_b[y_start : y_start + d_len]).sum(axis=-1)
+        aligned_delta = float(d_cos.mean())
+    else:
+        aligned_delta = 0.0
+    return aligned_mean, aligned_min, aligned_delta
 
 
 def find_candidates(
@@ -183,7 +267,7 @@ def find_candidates(
     dino_cross_mean: float = 0.90,
     dino_cross_frame: float = 0.92,
 ) -> list[dict[str, Any]]:
-    """Combine pHash/dHash aligned hits and optional DINOv2 ViT-B/14 cosine similarity."""
+    """Combine pHash/dHash aligned hits and DINOv2 ViT-B/14 + Temporal-Delta matching."""
     n = len(rows)
     ids = [r["video_id"] for r in rows]
     ds_arr = [r["dataset"] for r in rows]
@@ -191,10 +275,13 @@ def find_candidates(
     sig = np.array([fp["hashes"] for fp in fps], dtype=np.uint64)  # (N, 5, 2)
     motion_list = [fp["motion"] for fp in fps]
     mean_sim = None
+    deltas = None
     if embs is not None:
         mean_emb = embs.mean(axis=1)
         mean_emb /= np.linalg.norm(mean_emb, axis=-1, keepdims=True) + 1e-8
         mean_sim = mean_emb @ mean_emb.T  # (N, N)
+        deltas = compute_temporal_deltas(embs)
+
     pairs: dict[str, dict[str, Any]] = {}
 
     for i in range(n - 1):
@@ -220,7 +307,7 @@ def find_candidates(
                 if old is None or (-hits, p_mean + d_mean) < (-old[0], old[1] + old[2]):
                     best_hash_j[j] = (hits, p_mean, d_mean, shift)
 
-        # 2) DINOv2 ViT-B/14 similarity check (when embeddings are available)
+        # 2) DINOv2 ViT-B/14 similarity check
         dino_hits: set[int] = set()
         if embs is not None and mean_sim is not None:
             row_sim = mean_sim[i, i + 1 :]
@@ -229,8 +316,6 @@ def find_candidates(
             dino_hits = {
                 (i + 1 + int(off)) for off in np.flatnonzero(row_sim >= dino_thresh)
             }
-
-            # Also check aligned frame-level cosine for promising pairs (mean >= 0.85)
             frame_probe = {
                 (i + 1 + int(off)) for off in np.flatnonzero(row_sim >= 0.85)
             } - dino_hits
@@ -248,39 +333,72 @@ def find_candidates(
             if base.root(a_id) == base.root(b_id):
                 continue
             key = pair_id(a_id, b_id)
-            if embs is not None and mean_sim is not None:
-                cos_mean: float | None = float(round(float(mean_sim[i, j]), 4))
-                f_cos = (embs[i] * embs[j]).sum(axis=-1)
-                cos_max: float | None = float(round(float(f_cos.max()), 4))
-            else:
-                cos_mean = None
-                cos_max = None
             is_cross = a_ds != ds_arr[j]
 
             if j in best_hash_j:
                 hits, p_mean, d_mean, shift = best_hash_j[j]
-                deltas = [
+                md = [
                     (u ^ v).bit_count()
                     for u, v in zip(
                         motion_list[i][max(shift, 0) :],
                         motion_list[j][max(-shift, 0) :],
                     )
                 ]
-                motion_dist = round(sum(deltas) / len(deltas), 1) if deltas else 64.0
+                motion_dist = round(sum(md) / len(md), 1) if md else 64.0
                 source = "phash+dinov2" if j in dino_hits else "phash"
             else:
                 hits = 0
-                p_mean, d_mean, shift, motion_dist = 64.0, 64.0, 0, 64.0
+                shift = 0
+                p_mean, d_mean, motion_dist = 64.0, 64.0, 64.0
                 source = "dinov2"
 
-            priority = bool(
-                is_cross
-                or (j in best_hash_j and (motion_dist <= 20.0 or max(p_mean, d_mean) <= 2.0))
-                or (
-                    j in dino_hits
-                    and cos_mean is not None
-                    and cos_mean >= (dino_cross_mean if is_cross else 0.96)
-                )
+            if embs is not None and mean_sim is not None and deltas is not None:
+                cos_mean: float | None = round(float(mean_sim[i, j]), 4)
+                # Compute aligned DINOv2 metrics; for DINOv2-only pairs check best shift.
+                shifts_to_try = (shift,) if j in best_hash_j else (-1, 0, 1)
+                best_metrics = None
+                for sh in shifts_to_try:
+                    am, amin, ad = _aligned_dinov2_metrics(
+                        embs[i], embs[j], deltas[i], deltas[j], sh
+                    )
+                    if best_metrics is None or (am, ad) > (best_metrics[0], best_metrics[2]):
+                        best_metrics = (am, amin, ad, sh)
+                assert best_metrics is not None
+                dino_aligned_cos: float | None = round(best_metrics[0], 4)
+                dino_aligned_min_cos: float | None = round(best_metrics[1], 4)
+                dino_delta_cos: float | None = round(best_metrics[2], 4)
+                if j not in best_hash_j:
+                    shift = best_metrics[3]
+                    # Compute actual pHash/dHash/motion distances at best DINOv2 shift for scoring.
+                    xs, ys = max(shift, 0), max(-shift, 0)
+                    ln = 5 - abs(shift)
+                    raw_d = np.bitwise_count(sig[i, xs : xs + ln] ^ sig[j, ys : ys + ln])
+                    p_mean = round(float(raw_d[:, 0].mean()), 2)
+                    d_mean = round(float(raw_d[:, 1].mean()), 2)
+                    md = [
+                        (u ^ v).bit_count()
+                        for u, v in zip(motion_list[i][xs:], motion_list[j][ys:])
+                    ]
+                    motion_dist = round(sum(md) / len(md), 1) if md else 64.0
+                cos_max: float | None = round(float((embs[i] * embs[j]).sum(axis=-1).max()), 4)
+            else:
+                cos_mean = None
+                cos_max = None
+                dino_aligned_cos = None
+                dino_aligned_min_cos = None
+                dino_delta_cos = None
+
+            dup_score = compute_dup_score(
+                p_mean, d_mean, motion_dist, dino_aligned_cos, dino_delta_cos
+            )
+            zone = classify_zone(
+                is_cross,
+                p_mean,
+                d_mean,
+                motion_dist,
+                dino_aligned_cos,
+                dino_delta_cos,
+                dup_score,
             )
             pairs[key] = {
                 "id": key,
@@ -297,15 +415,20 @@ def find_candidates(
                 "motion": motion_dist,
                 "dino_mean_cos": cos_mean,
                 "dino_max_cos": cos_max,
-                "priority": priority,
+                "dino_aligned_cos": dino_aligned_cos,
+                "dino_aligned_min_cos": dino_aligned_min_cos,
+                "dino_delta_cos": dino_delta_cos,
+                "dup_score": dup_score,
+                "zone": zone,
+                "priority": zone in ("auto_link", "review_candidate"),
             }
 
     return sorted(
         pairs.values(),
         key=lambda p: (
             not p["is_cross_dataset"],
-            not p["priority"],
-            -(p["dino_mean_cos"] if p["dino_mean_cos"] is not None else -1.0),
+            {"auto_link": 0, "review_candidate": 1, "background_only": 2}[p["zone"]],
+            -p["dup_score"],
             p["motion"],
             p["id"],
         ),
@@ -314,7 +437,7 @@ def find_candidates(
 
 def run_dedup(
     datasets: list[str] | None = None,
-    batch_clips: int = 8,
+    batch_clips: int = 16,
     skip_dinov2: bool = False,
 ) -> dict[str, Any]:
     targets = datasets or acquired_datasets()
@@ -336,7 +459,7 @@ def run_dedup(
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if skip_dinov2:
-        print("[DINOv2] Skipped (will run on SACF CUDA GPU).", flush=True)
+        print("[DINOv2] Skipped (will run on CUDA GPU).", flush=True)
         embs = None
     else:
         embs = extract_dinov2_embeddings(rows, device=device, batch_clips=batch_clips)
@@ -359,17 +482,21 @@ def run_dedup(
     print("[Dedup] Running within-dataset & cross-dataset candidate matching ...", flush=True)
     pairs = find_candidates(rows, fps, embs)
 
-    # Full 21-pair cross-dataset matrix across ALL 7 target datasets
     lookup = {r["video_id"]: r for r in rows}
     within_all = Counter()
     within_pri = Counter()
+    within_zones: dict[str, Counter[str]] = defaultdict(Counter)
     within_boundary = Counter()
     cross_all = Counter()
     cross_pri = Counter()
     by_source = Counter()
+    by_zone = Counter()
+    bus_same_res = Counter()
+    bus_cross_res = Counter()
 
     for p in pairs:
         by_source[p["source"]] += 1
+        by_zone[p["zone"]] += 1
         if p["is_cross_dataset"]:
             k = "/".join(sorted((p["dataset_a"], p["dataset_b"])))
             cross_all[k] += 1
@@ -378,15 +505,23 @@ def run_dedup(
         else:
             ds = p["dataset_a"]
             within_all[ds] += 1
+            within_zones[ds][p["zone"]] += 1
             if p["priority"]:
                 within_pri[ds] += 1
+            ra, rb = lookup[p["a"]], lookup[p["b"]]
             if (
-                lookup[p["a"]].get("official_split")
-                != lookup[p["b"]].get("official_split")
-                and lookup[p["a"]].get("official_split")
-                and lookup[p["b"]].get("official_split")
+                ra.get("official_split")
+                and rb.get("official_split")
+                and ra.get("official_split") != rb.get("official_split")
             ):
                 within_boundary[ds] += 1
+            if ds == "bus":
+                res_a = f"{ra.get('width', 0)}x{ra.get('height', 0)}"
+                res_b = f"{rb.get('width', 0)}x{rb.get('height', 0)}"
+                if res_a == res_b:
+                    bus_same_res[p["zone"]] += 1
+                else:
+                    bus_cross_res[p["zone"]] += 1
 
     matrix_21 = {}
     acquired_set = set(targets)
@@ -402,7 +537,6 @@ def run_dedup(
         else:
             matrix_21[k] = {"status": "not_yet_acquired"}
 
-    # Bus Violence multi-camera template summary
     bus_rows = [r for r in rows if r["dataset"] == "bus"]
     if bus_rows:
         write_csv(
@@ -421,14 +555,13 @@ def run_dedup(
             ["rel_path", "official_split", "width", "height", "num_frames", "event_id"],
         )
 
-    # Full candidate list stored in gitignored cache; compact summaries tracked in git.
     write_json(CACHE_DIR / "audit_candidates.json", {"pairs": pairs, "sources": sources})
 
     summary = {
         "generated_at": datetime.now(UTC).isoformat(),
         "fingerprint_version": FP_VERSION,
         "dinov2_model": None if skip_dinov2 else DINO_MODEL_NAME,
-        "dinov2_status": "pending_sacf_gpu" if skip_dinov2 else "completed",
+        "dinov2_status": "skipped" if skip_dinov2 else "completed",
         "device_used": str(device),
         "total_clips_audited": len(rows),
         "datasets_audited": sorted(targets),
@@ -439,11 +572,19 @@ def run_dedup(
         "total_candidate_pairs": len(pairs),
         "total_priority_pairs": sum(p["priority"] for p in pairs),
         "candidates_by_detector": dict(by_source),
+        "candidates_by_zone": dict(by_zone),
+        "bus_resolution_pair_check": {
+            "same_resolution_by_zone": dict(bus_same_res),
+            "cross_resolution_by_zone": dict(bus_cross_res),
+        },
         "within_dataset": {
             ds: {
                 "exact_sha256_groups": exact_within.get(ds, 0),
                 "candidate_pairs": within_all.get(ds, 0),
                 "priority_pairs": within_pri.get(ds, 0),
+                "auto_link_pairs": within_zones[ds].get("auto_link", 0),
+                "review_candidate_pairs": within_zones[ds].get("review_candidate", 0),
+                "background_only_pairs": within_zones[ds].get("background_only", 0),
                 "official_split_boundary_candidates": within_boundary.get(ds, 0),
             }
             for ds in sorted(targets)
@@ -453,8 +594,7 @@ def run_dedup(
     write_json(MANIFESTS_DIR / "audit_summary.json", summary)
     print(
         f"[OK] Audit complete: {len(rows)} clips | exact_dup_groups={len(exact_groups)} | "
-        f"candidates={len(pairs)} (priority={summary['total_priority_pairs']}) | "
-        f"detectors={dict(by_source)}",
+        f"candidates={len(pairs)} | zones={dict(by_zone)} | detectors={dict(by_source)}",
         flush=True,
     )
     return summary
@@ -463,11 +603,11 @@ def run_dedup(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Two-level pHash/dHash + DINOv2 ViT-B/14 audit")
     parser.add_argument("--datasets", nargs="*", default=None)
-    parser.add_argument("--batch-clips", type=int, default=8)
+    parser.add_argument("--batch-clips", type=int, default=16)
     parser.add_argument(
         "--skip-dinov2",
         action="store_true",
-        help="Run SHA-256 + 5-keyframe pHash/dHash only (defer DINOv2 ViT-B/14 to CUDA GPU)",
+        help="Run SHA-256 + 5-keyframe pHash/dHash only",
     )
     args = parser.parse_args()
     run_dedup(

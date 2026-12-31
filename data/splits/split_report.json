@@ -1,10 +1,14 @@
 {
+  "calibration_applied": false,
+  "calibration_tau_star": null,
   "cross_dataset_exclusions": 0,
   "datasets": {
     "airtlab": {
+      "auto_linked_pairs": 0,
       "blockers": [
-        "Priority pairs pending manual review: 2"
+        "Review candidates pending (run `calibrate sample/review/fit`): 11"
       ],
+      "calibrated_linked_pairs": 0,
       "clips": 350,
       "clusters": 175,
       "files": {
@@ -37,13 +41,20 @@
         ]
       ],
       "official_split_audit": {},
-      "unique_sha256": 350
+      "unique_sha256": 350,
+      "zones": {
+        "auto_link": 0,
+        "background_only": 5042,
+        "review_candidate": 11
+      }
     },
     "bus": {
+      "auto_linked_pairs": 0,
       "blockers": [
-        "Priority pairs pending manual review: 367",
+        "Review candidates pending (run `calibrate sample/review/fit`): 8455",
         "Missing verified multi-camera event_id map (data/bus_events.csv)"
       ],
+      "calibrated_linked_pairs": 0,
       "clips": 1400,
       "clusters": 1400,
       "files": {
@@ -87,14 +98,21 @@
         "provisional": true,
         "test_clips": 280,
         "train_clips": 1120,
-        "unresolved_cross_split_priority_pairs": 134
+        "unresolved_cross_split_priority_pairs": 2675
       },
-      "unique_sha256": 1400
+      "unique_sha256": 1400,
+      "zones": {
+        "auto_link": 0,
+        "background_only": 135706,
+        "review_candidate": 8455
+      }
     },
     "hockey": {
+      "auto_linked_pairs": 0,
       "blockers": [
-        "Priority pairs pending manual review: 2"
+        "Review candidates pending (run `calibrate sample/review/fit`): 32"
       ],
+      "calibrated_linked_pairs": 0,
       "clips": 1000,
       "clusters": 997,
       "files": {
@@ -127,10 +145,17 @@
         ]
       ],
       "official_split_audit": {},
-      "unique_sha256": 997
+      "unique_sha256": 997,
+      "zones": {
+        "auto_link": 0,
+        "background_only": 28743,
+        "review_candidate": 32
+      }
     },
     "scfd": {
+      "auto_linked_pairs": 0,
       "blockers": [],
+      "calibrated_linked_pairs": 0,
       "clips": 300,
       "clusters": 44,
       "files": {
@@ -163,12 +188,19 @@
         ]
       ],
       "official_split_audit": {},
-      "unique_sha256": 300
+      "unique_sha256": 300,
+      "zones": {
+        "auto_link": 0,
+        "background_only": 0,
+        "review_candidate": 0
+      }
     },
     "vioperu": {
+      "auto_linked_pairs": 0,
       "blockers": [
-        "Priority pairs pending manual review: 32"
+        "Review candidates pending (run `calibrate sample/review/fit`): 274"
       ],
+      "calibrated_linked_pairs": 0,
       "clips": 280,
       "clusters": 279,
       "files": {
@@ -201,10 +233,15 @@
         ]
       ],
       "official_split_audit": {},
-      "unique_sha256": 279
+      "unique_sha256": 279,
+      "zones": {
+        "auto_link": 0,
+        "background_only": 375,
+        "review_candidate": 274
+      }
     }
   },
-  "generated_at": "2026-12-31T13:26:04.318137+00:00",
+  "generated_at": "2026-12-31T14:51:00.332226+00:00",
   "missing_datasets": [
     "rwf2000",
     "vid"

@@ -1,4 +1,8 @@
-"""Generate frozen 11-column rotating 60/20/20 grouped 5-fold CSVs & official split audits."""
+"""Generate frozen 11-column rotating 60/20/20 grouped 5-fold CSVs & official split audits.
+
+Supports calibrated headless adjudication via data/manifests/dedup_calibration.json
+(produced from the ~60-pair stratified Tier-1 review in src.audit.calibrate).
+"""
 
 from __future__ import annotations
 
@@ -28,6 +32,8 @@ from .common import (
 )
 
 REVIEWS_PATH = DATA_DIR / "reviews.json"
+CALIBRATION_LABELS_PATH = DATA_DIR / "calibration_labels.json"
+CALIBRATION_REPORT_PATH = MANIFESTS_DIR / "dedup_calibration.json"
 BUS_EVENTS_PATH = DATA_DIR / "bus_events.csv"
 
 
@@ -35,7 +41,9 @@ def _assign_folds(rows: list[dict[str, Any]], n_splits: int = 5) -> dict[str, in
     groups = [r["cluster_id"] for r in rows]
     y = np.array([r["label"] for r in rows], dtype=int)
     if len(set(groups)) < n_splits:
-        raise ValueError(f"Too few independent cluster groups ({len(set(groups))}) for {n_splits} folds")
+        raise ValueError(
+            f"Too few independent cluster groups ({len(set(groups))}) for {n_splits} folds"
+        )
     target = np.bincount(y, minlength=2) / n_splits
     best: tuple[float, list[np.ndarray]] | None = None
     for seed in range(42, 74):
@@ -79,9 +87,12 @@ def run_splitter() -> dict[str, Any]:
 
     cand_data = read_json(CACHE_DIR / "audit_candidates.json", {"pairs": []})
     pairs = cand_data.get("pairs", [])
-    decisions = read_json(REVIEWS_PATH, {})
-    lookup = {r["video_id"]: r for r in rows}
+    reviews = read_json(REVIEWS_PATH, {})
+    cal_labels = read_json(CALIBRATION_LABELS_PATH, {})
+    cal_report = read_json(CALIBRATION_REPORT_PATH)
+    tau_star: float | None = float(cal_report["tau_star"]) if cal_report else None
 
+    lookup = {r["video_id"]: r for r in rows}
     datasets_map: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in rows:
         datasets_map[r["dataset"]].append(r)
@@ -91,14 +102,44 @@ def run_splitter() -> dict[str, Any]:
 
     pending_pri = Counter()
     pending_boundary = Counter()
+    zone_counts: dict[str, Counter[str]] = defaultdict(Counter)
+    auto_linked_count = Counter()
+    cal_linked_count = Counter()
+
     for p in pairs:
         if p["a"] not in lookup or p["b"] not in lookup:
             continue
-        dec = decisions.get(p["id"], {}).get("decision")
+        zone = p.get("zone", "review_candidate" if p.get("priority") else "background_only")
+        dss = {lookup[p["a"]]["dataset"], lookup[p["b"]]["dataset"]}
+        for d in dss:
+            zone_counts[d][zone] += 1
+
+        # Explicit human decision takes precedence (calibration labels or full reviews).
+        dec = cal_labels.get(p["id"], {}).get("decision") or reviews.get(p["id"], {}).get("decision")
         if dec == "same":
             graph.join(p["a"], p["b"])
-        elif dec != "different" and p.get("priority"):
-            dss = {lookup[p["a"]]["dataset"], lookup[p["b"]]["dataset"]}
+            continue
+        if dec == "different":
+            continue
+
+        # Always auto-link ultra-high-precision exact/near-exact re-encode locks.
+        if zone == "auto_link":
+            graph.join(p["a"], p["b"])
+            for d in dss:
+                auto_linked_count[d] += 1
+            continue
+
+        # If calibrated threshold tau* exists, apply it deterministically & headlessly.
+        if tau_star is not None:
+            score = float(p.get("dup_score", 0.0))
+            if score >= tau_star:
+                graph.join(p["a"], p["b"])
+                for d in dss:
+                    cal_linked_count[d] += 1
+            continue
+
+        # Otherwise unresolved review candidates block freezing.
+        if zone == "review_candidate" or (p.get("priority") and zone != "background_only"):
             for d in dss:
                 pending_pri[d] += 1
             if (
@@ -117,6 +158,8 @@ def run_splitter() -> dict[str, Any]:
     report: dict[str, Any] = {
         "generated_at": datetime.now(UTC).isoformat(),
         "schema": list(SPLIT_COLUMNS),
+        "calibration_applied": tau_star is not None,
+        "calibration_tau_star": tau_star,
         "datasets": {},
         "missing_datasets": sorted(set(ALL_DATASETS) - set(targets)),
     }
@@ -125,7 +168,9 @@ def run_splitter() -> dict[str, Any]:
         clips = datasets_map[ds]
         blockers = []
         if pending_pri[ds] > 0:
-            blockers.append(f"Priority pairs pending manual review: {pending_pri[ds]}")
+            blockers.append(
+                f"Review candidates pending (run `calibrate sample/review/fit`): {pending_pri[ds]}"
+            )
         if ds == "bus" and not bus_ready:
             blockers.append("Missing verified multi-camera event_id map (data/bus_events.csv)")
 
@@ -189,14 +234,26 @@ def run_splitter() -> dict[str, Any]:
             "unique_sha256": len({r["sha256"] for r in clips}),
             "clusters": len({r["cluster_id"] for r in clips}),
             "folds_nv_v": fold_counts,
+            "zones": {
+                "auto_link": zone_counts[ds].get("auto_link", 0),
+                "review_candidate": zone_counts[ds].get("review_candidate", 0),
+                "background_only": zone_counts[ds].get("background_only", 0),
+            },
+            "auto_linked_pairs": auto_linked_count.get(ds, 0),
+            "calibrated_linked_pairs": cal_linked_count.get(ds, 0),
             "blockers": blockers,
             "official_split_audit": official_info,
             "files": files_out,
         }
         status = "FROZEN" if not blockers else f"DRAFT ({'; '.join(blockers)})"
-        print(f"[split] {ds}: {len(clips)} clips, {len({r['cluster_id'] for r in clips})} clusters -> {status}", flush=True)
+        print(
+            f"[split] {ds}: {len(clips)} clips, {len({r['cluster_id'] for r in clips})} clusters | "
+            f"auto={zone_counts[ds].get('auto_link', 0)} "
+            f"rev={zone_counts[ds].get('review_candidate', 0)} "
+            f"bg={zone_counts[ds].get('background_only', 0)} -> {status}",
+            flush=True,
+        )
 
-    # Cross-dataset exclusion CSV for zero-shot evaluation
     exclusions = [
         {
             "source": s,

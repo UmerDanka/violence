@@ -19,6 +19,7 @@ data/drafts/
 data/private/
 data/features/
 data/reviews.json
+data/calibration_labels.json
 data/bus_events.csv
 data/review.log
 data/*.json

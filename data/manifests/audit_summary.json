@@ -1,6 +1,21 @@
 {
+  "bus_resolution_pair_check": {
+    "cross_resolution_by_zone": {
+      "background_only": 1
+    },
+    "same_resolution_by_zone": {
+      "background_only": 135705,
+      "review_candidate": 8455
+    }
+  },
   "candidates_by_detector": {
-    "phash": 33622
+    "dinov2": 145016,
+    "phash": 5014,
+    "phash+dinov2": 28608
+  },
+  "candidates_by_zone": {
+    "background_only": 169866,
+    "review_candidate": 8772
   },
   "cross_dataset_21_pairs": {
     "airtlab/bus": {
@@ -108,9 +123,9 @@
     "rwf2000",
     "vid"
   ],
-  "device_used": "cpu",
-  "dinov2_model": null,
-  "dinov2_status": "pending_sacf_gpu",
+  "device_used": "cuda",
+  "dinov2_model": "vit_base_patch14_dinov2.lvd142m",
+  "dinov2_status": "completed",
   "exact_sha256_cross": {},
   "exact_sha256_duplicate_groups": 4,
   "exact_sha256_within": {
@@ -118,40 +133,55 @@
     "vioperu": 1
   },
   "fingerprint_version": "5x0-100:ph64:dh64:th64:v1",
-  "generated_at": "2026-12-31T13:25:49.303599+00:00",
-  "total_candidate_pairs": 33622,
+  "generated_at": "2026-12-31T14:46:57.281391+00:00",
+  "total_candidate_pairs": 178638,
   "total_clips_audited": 3330,
-  "total_priority_pairs": 403,
+  "total_priority_pairs": 8772,
   "within_dataset": {
     "airtlab": {
-      "candidate_pairs": 54,
+      "auto_link_pairs": 0,
+      "background_only_pairs": 5042,
+      "candidate_pairs": 5053,
       "exact_sha256_groups": 0,
       "official_split_boundary_candidates": 0,
-      "priority_pairs": 2
+      "priority_pairs": 11,
+      "review_candidate_pairs": 11
     },
     "bus": {
-      "candidate_pairs": 33115,
+      "auto_link_pairs": 0,
+      "background_only_pairs": 135706,
+      "candidate_pairs": 144161,
       "exact_sha256_groups": 0,
-      "official_split_boundary_candidates": 11342,
-      "priority_pairs": 367
+      "official_split_boundary_candidates": 46363,
+      "priority_pairs": 8455,
+      "review_candidate_pairs": 8455
     },
     "hockey": {
-      "candidate_pairs": 13,
+      "auto_link_pairs": 0,
+      "background_only_pairs": 28743,
+      "candidate_pairs": 28775,
       "exact_sha256_groups": 3,
       "official_split_boundary_candidates": 0,
-      "priority_pairs": 2
+      "priority_pairs": 32,
+      "review_candidate_pairs": 32
     },
     "scfd": {
+      "auto_link_pairs": 0,
+      "background_only_pairs": 0,
       "candidate_pairs": 0,
       "exact_sha256_groups": 0,
       "official_split_boundary_candidates": 0,
-      "priority_pairs": 0
+      "priority_pairs": 0,
+      "review_candidate_pairs": 0
     },
     "vioperu": {
-      "candidate_pairs": 440,
+      "auto_link_pairs": 0,
+      "background_only_pairs": 375,
+      "candidate_pairs": 649,
       "exact_sha256_groups": 1,
-      "official_split_boundary_candidates": 62,
-      "priority_pairs": 32
+      "official_split_boundary_candidates": 95,
+      "priority_pairs": 274,
+      "review_candidate_pairs": 274
     }
   }
 }
