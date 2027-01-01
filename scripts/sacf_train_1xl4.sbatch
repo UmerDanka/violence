@@ -11,6 +11,7 @@ set -euo pipefail
 
 cd ~/violence
 source .venv/bin/activate
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 mkdir -p results/logs
 
 PHASE="${PHASE:-wave1}"
