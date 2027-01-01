@@ -116,10 +116,10 @@ def run_splitter() -> dict[str, Any]:
 
         # Explicit human decision takes precedence (calibration labels or full reviews).
         dec = cal_labels.get(p["id"], {}).get("decision") or reviews.get(p["id"], {}).get("decision")
-        if dec == "same":
+        if dec in ("duplicate", "same"):
             graph.join(p["a"], p["b"])
             continue
-        if dec == "different":
+        if dec in ("same_scene", "different"):
             continue
 
         # Always auto-link ultra-high-precision exact/near-exact re-encode locks.

@@ -21,7 +21,7 @@ from typing import Any
 
 import cv2
 import numpy as np
-from flask import Flask, Response, abort, redirect, render_template_string, request, url_for
+from flask import Flask, Response, abort, redirect, render_template_string, request, send_file, url_for
 from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 
@@ -195,20 +195,31 @@ def fit_calibration(
     labels: dict[str, dict[str, Any]],
     target_recall: float = 0.98,
 ) -> dict[str, Any]:
-    """Fit leakage-averse dup_score threshold tau* and report exact validation metrics."""
-    rows = []
+    """Fit leakage-averse dup_score threshold tau* and report exact validation metrics.
+
+    Label mapping:
+      - 'duplicate' (or legacy 'same') -> positive (y = 1, link in cluster_id)
+      - 'same_scene'                   -> hard negative (y = 0, do NOT link)
+      - 'different'                    -> negative (y = 0, do NOT link)
+    """
+    rows: list[tuple[dict[str, Any], int, str]] = []
     for p in sample_pairs:
         lbl = labels.get(p["id"], {}).get("decision")
-        if lbl in ("same", "different"):
-            rows.append((p, 1 if lbl == "same" else 0))
+        if lbl in ("duplicate", "same"):
+            rows.append((p, 1, "duplicate"))
+        elif lbl == "same_scene":
+            rows.append((p, 0, "same_scene"))
+        elif lbl == "different":
+            rows.append((p, 0, "different"))
 
     if len(rows) < 10:
         raise ValueError(f"Need at least 10 labeled pairs to fit calibration (got {len(rows)}).")
 
-    scores = np.array([float(p["dup_score"]) for p, _ in rows], dtype=np.float64)
-    y = np.array([lbl for _, lbl in rows], dtype=int)
+    scores = np.array([float(p["dup_score"]) for p, _, _ in rows], dtype=np.float64)
+    y = np.array([lbl for _, lbl, _ in rows], dtype=int)
     n_pos = int(y.sum())
     n_neg = int((1 - y).sum())
+    label_counts = Counter(raw_lbl for _, _, raw_lbl in rows)
 
     # Sweep candidate thresholds across unique observed scores + fine grid.
     grid = np.unique(np.concatenate([np.linspace(0.0, 1.0, 101), scores]))
@@ -227,9 +238,20 @@ def fit_calibration(
     assert chosen is not None
 
     # Verify auto_link precision separately
-    auto_rows = [(p, lbl) for p, lbl in rows if p.get("zone") == "auto_link"]
+    auto_rows = [(p, lbl) for p, lbl, _ in rows if p.get("zone") == "auto_link"]
     auto_tp = sum(lbl for _, lbl in auto_rows)
     auto_precision = round(auto_tp / len(auto_rows), 4) if auto_rows else None
+
+    # Fixed-CCTV hard-negative rejection rate for 'same_scene' pairs
+    ss_rows = [p for p, _, raw_lbl in rows if raw_lbl == "same_scene"]
+    ss_rejected = sum(1 for p in ss_rows if float(p["dup_score"]) < chosen["threshold"])
+    ss_false_merged = len(ss_rows) - ss_rejected
+    ss_audit = {
+        "total": len(ss_rows),
+        "correctly_rejected": ss_rejected,
+        "false_merged": ss_false_merged,
+        "rejection_rate": round(ss_rejected / len(ss_rows), 4) if ss_rows else None,
+    }
 
     # AUC metrics when both classes are present
     roc_auc = round(float(roc_auc_score(y, scores)), 4) if (n_pos > 0 and n_neg > 0) else None
@@ -265,12 +287,12 @@ def fit_calibration(
             "std_recall": round(float(np.std(fold_recs)), 4),
         }
 
-    # Per-stratum accuracy breakdown
+    # Per-stratum 3-way breakdown
     strata_breakdown: dict[str, dict[str, int]] = {}
-    for p, lbl in rows:
+    for p, _, raw_lbl in rows:
         st = p.get("stratum", "unknown")
-        d = strata_breakdown.setdefault(st, {"same": 0, "different": 0})
-        d["same" if lbl == 1 else "different"] += 1
+        d = strata_breakdown.setdefault(st, {"duplicate": 0, "same_scene": 0, "different": 0})
+        d[raw_lbl] += 1
 
     return {
         "generated_at": datetime.now(UTC).isoformat(),
@@ -278,17 +300,20 @@ def fit_calibration(
         "target_recall": target_recall,
         "tau_star": chosen["threshold"],
         "labeled_pairs": len(rows),
-        "positive_same": n_pos,
-        "negative_different": n_neg,
+        "positive_duplicate": n_pos,
+        "negative_same_scene": int(label_counts.get("same_scene", 0)),
+        "negative_different": int(label_counts.get("different", 0)),
+        "negative_total": n_neg,
         "metrics_at_tau_star": chosen,
         "best_f1_point": best_f1,
         "roc_auc": roc_auc,
         "pr_auc": pr_auc,
         "auto_link_audit": {
             "reviewed_pairs": len(auto_rows),
-            "confirmed_same": auto_tp,
+            "confirmed_duplicate": auto_tp,
             "precision": auto_precision,
         },
+        "same_scene_hard_negative_audit": ss_audit,
         "cv_5fold": cv_summary,
         "strata_breakdown": strata_breakdown,
     }
@@ -304,7 +329,8 @@ def cmd_fit(target_recall: float = 0.98) -> dict[str, Any]:
     m = report["metrics_at_tau_star"]
     print(
         f"[Calibrate] tau*={report['tau_star']} | n={report['labeled_pairs']} "
-        f"(same={report['positive_same']}, diff={report['negative_different']}) | "
+        f"(dup={report['positive_duplicate']}, same_scene={report['negative_same_scene']}, "
+        f"diff={report['negative_different']}) | "
         f"P={m['precision']} R={m['recall']} FPR={m['fpr']} ROC-AUC={report['roc_auc']} "
         f"-> {CALIBRATION_REPORT_PATH.as_posix()}",
         flush=True,
@@ -315,22 +341,31 @@ def cmd_fit(target_recall: float = 0.98) -> dict[str, Any]:
 _HTML = """<!doctype html>
 <html><head><meta charset="utf-8"><title>Tier-1 Dedup Calibration</title>
 <style>
-body { font-family: system-ui, sans-serif; background:#111; color:#eee; margin:20px; }
-.bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
-.meta { background:#1e1e1e; padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:14px; line-height:1.5; }
-.strip { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-bottom:12px; }
-.strip img { width:100%; border-radius:4px; border:1px solid #333; background:#000; }
-.label { font-size:13px; color:#bbb; margin:6px 0 4px; }
-.actions { display:flex; gap:12px; margin-top:14px; }
-button { font-size:15px; padding:10px 20px; border:none; border-radius:6px; cursor:pointer; font-weight:600; }
-.same { background:#2e7d32; color:#fff; }
+body { font-family: system-ui, sans-serif; background:#111; color:#eee; margin:16px 20px; }
+.bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+.meta { background:#1e1e1e; padding:10px 14px; border-radius:8px; margin-bottom:12px; font-size:13px; line-height:1.5; }
+.videos { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px; }
+.card { background:#181818; border:1px solid #2c2c2c; border-radius:8px; padding:10px; }
+.card video { width:100%; max-height:360px; background:#000; border-radius:6px; display:block; }
+.strip { display:grid; grid-template-columns:repeat(5, 1fr); gap:4px; margin-top:8px; }
+.strip img { width:100%; border-radius:3px; border:1px solid #333; background:#000; }
+.label { font-size:12px; color:#ccc; margin-bottom:6px; word-break:break-all; }
+.controls { display:flex; gap:10px; align-items:center; margin-bottom:12px; }
+.actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:6px; }
+button { font-size:14px; padding:10px 18px; border:none; border-radius:6px; cursor:pointer; font-weight:600; }
+.dup { background:#2e7d32; color:#fff; }
+.scene { background:#ef6c00; color:#fff; }
 .diff { background:#c62828; color:#fff; }
 .skip { background:#455a64; color:#fff; }
-.nav a { color:#90caf9; margin-right:12px; text-decoration:none; }
+.sync { background:#37474f; color:#fff; font-size:13px; padding:7px 14px; }
+.nav a { color:#90caf9; margin-left:14px; text-decoration:none; }
 .tag { display:inline-block; background:#333; padding:2px 8px; border-radius:4px; margin-right:6px; }
+.badge-dup { background:#2e7d32; }
+.badge-scene { background:#ef6c00; }
+.badge-diff { background:#c62828; }
 </style></head><body>
 <div class="bar">
-  <div><strong>Tier-1 Calibration Review</strong> — {{ done }} / {{ total }} labeled (pair {{ idx + 1 }} / {{ total }})</div>
+  <div><strong>Tier-1 Calibration Review</strong> &mdash; {{ done }} / {{ total }} labeled (pair {{ idx + 1 }} / {{ total }})</div>
   <div class="nav">
     {% if idx > 0 %}<a href="/?i={{ idx - 1 }}">&larr; Prev</a>{% endif %}
     {% if idx + 1 < total %}<a href="/?i={{ idx + 1 }}">Next &rarr;</a>{% endif %}
@@ -342,26 +377,53 @@ button { font-size:15px; padding:10px 20px; border:none; border-radius:6px; curs
   <span class="tag">stratum: {{ pair.stratum }}</span>
   <span class="tag">zone: {{ pair.zone }}</span>
   <span class="tag">dup_score: <b>{{ pair.dup_score }}</b></span>
-  {% if decision %}<span class="tag">current: <b>{{ decision }}</b></span>{% endif %}<br>
+  {% if decision %}<span class="tag {{ 'badge-dup' if decision in ('duplicate','same') else ('badge-scene' if decision == 'same_scene' else 'badge-diff') }}">current: <b>{{ decision }}</b></span>{% endif %}<br>
   DINO aligned cos: <b>{{ pair.dino_aligned_cos }}</b> (min {{ pair.dino_aligned_min_cos }}) |
   DINO delta cos: <b>{{ pair.dino_delta_cos }}</b> |
   pHash: {{ pair.phash }} | dHash: {{ pair.dhash }} | motion: {{ pair.motion }} | shift: {{ pair.offset }}
 </div>
-<div class="label">Clip A: {{ clip_a.rel_path }} ({{ clip_a.width }}x{{ clip_a.height }}, {{ clip_a.num_frames }}f, split={{ clip_a.official_split or 'none' }})</div>
-<div class="strip">{% for k in range(5) %}<img src="/frame/{{ pair.a }}/{{ k }}" alt="A{{ k }}">{% endfor %}</div>
-<div class="label">Clip B: {{ clip_b.rel_path }} ({{ clip_b.width }}x{{ clip_b.height }}, {{ clip_b.num_frames }}f, split={{ clip_b.official_split or 'none' }})</div>
-<div class="strip">{% for k in range(5) %}<img src="/frame/{{ pair.b }}/{{ k }}" alt="B{{ k }}">{% endfor %}</div>
+<div class="controls">
+  <button type="button" class="sync" onclick="toggleBoth()">Play / Pause Both [Space]</button>
+  <button type="button" class="sync" onclick="restartBoth()">Restart Both [R]</button>
+</div>
+<div class="videos">
+  <div class="card">
+    <div class="label"><b>Clip A:</b> {{ clip_a.rel_path }} ({{ clip_a.width }}&times;{{ clip_a.height }}, {{ clip_a.num_frames }}f, split={{ clip_a.official_split or 'none' }})</div>
+    <video id="vidA" src="/video/{{ pair.a }}" controls loop muted playsinline preload="metadata"></video>
+    <div class="strip">{% for k in range(5) %}<img src="/frame/{{ pair.a }}/{{ k }}" alt="A{{ k }}">{% endfor %}</div>
+  </div>
+  <div class="card">
+    <div class="label"><b>Clip B:</b> {{ clip_b.rel_path }} ({{ clip_b.width }}&times;{{ clip_b.height }}, {{ clip_b.num_frames }}f, split={{ clip_b.official_split or 'none' }})</div>
+    <video id="vidB" src="/video/{{ pair.b }}" controls loop muted playsinline preload="metadata"></video>
+    <div class="strip">{% for k in range(5) %}<img src="/frame/{{ pair.b }}/{{ k }}" alt="B{{ k }}">{% endfor %}</div>
+  </div>
+</div>
 <form method="post" action="/label/{{ pair.id }}?i={{ idx }}" class="actions">
   <input type="hidden" name="token" value="{{ token }}">
-  <button class="same" name="decision" value="same">[1] Same Event / Source</button>
-  <button class="diff" name="decision" value="different">[2] Different</button>
-  <button class="skip" name="decision" value="skip">[3] Skip</button>
+  <button class="dup" name="decision" value="duplicate">[1] Duplicate (Link)</button>
+  <button class="scene" name="decision" value="same_scene">[2] Same Scene (Different Event)</button>
+  <button class="diff" name="decision" value="different">[3] Different</button>
+  <button class="skip" name="decision" value="skip">[4] Skip</button>
 </form>
 <script>
+const vA = document.getElementById('vidA');
+const vB = document.getElementById('vidB');
+function toggleBoth() {
+  if (!vA || !vB) return;
+  if (vA.paused || vB.paused) { vA.play(); vB.play(); } else { vA.pause(); vB.pause(); }
+}
+function restartBoth() {
+  if (!vA || !vB) return;
+  vA.currentTime = 0; vB.currentTime = 0; vA.play(); vB.play();
+}
 document.addEventListener('keydown', e => {
-  if (e.key === '1') document.querySelector('.same').click();
-  if (e.key === '2') document.querySelector('.diff').click();
-  if (e.key === '3') document.querySelector('.skip').click();
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === '1') document.querySelector('.dup').click();
+  if (e.key === '2') document.querySelector('.scene').click();
+  if (e.key === '3') document.querySelector('.diff').click();
+  if (e.key === '4') document.querySelector('.skip').click();
+  if (e.code === 'Space') { e.preventDefault(); toggleBoth(); }
+  if (e.key === 'r' || e.key === 'R') { e.preventDefault(); restartBoth(); }
   if (e.key === 'ArrowRight' && {{ idx + 1 }} < {{ total }}) location.href='/?i={{ idx + 1 }}';
   if (e.key === 'ArrowLeft' && {{ idx }} > 0) location.href='/?i={{ idx - 1 }}';
 });
@@ -399,7 +461,10 @@ def create_review_app() -> Flask:
         idx = max(0, min(len(pairs) - 1, request.args.get("i", 0, type=int))) if pairs else 0
         pair = pairs[idx] if pairs else None
         done = sum(
-            1 for p in pairs if labels.get(p["id"], {}).get("decision") in ("same", "different")
+            1
+            for p in pairs
+            if labels.get(p["id"], {}).get("decision")
+            in ("duplicate", "same_scene", "different", "same")
         )
         return render_template_string(
             _HTML,
@@ -418,7 +483,7 @@ def create_review_app() -> Flask:
         if request.form.get("token") != token:
             abort(403)
         decision = request.form.get("decision")
-        if decision not in ("same", "different", "skip"):
+        if decision not in ("duplicate", "same_scene", "different", "skip"):
             abort(400)
         with lock:
             labels = read_json(LABELS_PATH, {})
@@ -429,6 +494,16 @@ def create_review_app() -> Flask:
             write_json(LABELS_PATH, labels)
         nxt = min(len(pairs) - 1, request.args.get("i", 0, type=int) + 1)
         return redirect(url_for("home", i=nxt), code=303)
+
+    @app.get("/video/<video_id>")
+    def video(video_id: str) -> Response:
+        if video_id not in allowed_ids:
+            abort(404)
+        row = lookup[video_id]
+        # Hard ethical guard on every served video stream.
+        assert_tier1_visual_allowed(row["dataset"])
+        path = resolve_preferred_video(row)
+        return send_file(path, mimetype="video/mp4", conditional=True)
 
     @app.get("/frame/<video_id>/<int:k>")
     def frame(video_id: str, k: int) -> Response:

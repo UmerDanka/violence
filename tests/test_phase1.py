@@ -154,7 +154,7 @@ def test_calibration_sample_excludes_tier2_tier3() -> None:
 
 
 def test_calibration_fit_selects_leakage_averse_threshold() -> None:
-    from src.audit.calibrate import fit_calibration
+    from src.audit.calibrate import create_review_app, fit_calibration
 
     sample_pairs = [
         {"id": f"pos_{i}", "dup_score": 0.70 + 0.03 * i, "zone": "auto_link" if i >= 4 else "review_candidate", "stratum": "high_review"}
@@ -163,13 +163,23 @@ def test_calibration_fit_selects_leakage_averse_threshold() -> None:
         {"id": f"neg_{i}", "dup_score": 0.20 + 0.06 * i, "zone": "background_only", "stratum": "hard_negative_bg"}
         for i in range(6)
     ]
-    labels = {f"pos_{i}": {"decision": "same"} for i in range(6)} | {
-        f"neg_{i}": {"decision": "different"} for i in range(6)
+    labels = {f"pos_{i}": {"decision": "duplicate"} for i in range(6)} | {
+        f"neg_{i}": {"decision": "same_scene" if i < 3 else "different"} for i in range(6)
     }
     report = fit_calibration(sample_pairs, labels, target_recall=0.98)
-    assert report["positive_same"] == 6
-    assert report["negative_different"] == 6
+    assert report["positive_duplicate"] == 6
+    assert report["negative_same_scene"] == 3
+    assert report["negative_different"] == 3
+    assert report["negative_total"] == 6
     assert report["metrics_at_tau_star"]["recall"] >= 0.98
     assert report["metrics_at_tau_star"]["precision"] == 1.0
     assert report["roc_auc"] == 1.0
     assert report["auto_link_audit"]["precision"] == 1.0
+    assert report["same_scene_hard_negative_audit"]["total"] == 3
+    assert report["same_scene_hard_negative_audit"]["rejection_rate"] == 1.0
+
+    # Ensure /video/<id> strictly returns 404 for unknown/non-Tier-1 IDs.
+    app = create_review_app()
+    client = app.test_client()
+    resp = client.get("/video/nonexistent_tier2_id")
+    assert resp.status_code == 404
