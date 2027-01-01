@@ -197,14 +197,22 @@ def fetch_rwf2000(source: str = "hf", workers: int = 3) -> dict[str, Any]:
                 f"HuggingFace mirror {repo_id}/{filename} + ZIP CRC + local SHA-256 "
                 "(headless metrics-only)"
             )
-            print(f"[RWF-2000] Downloading {repo_id}/{filename} via hf_hub_download ...", flush=True)
-            zip_str = hf_hub_download(
-                repo_id=repo_id,
-                filename=filename,
-                repo_type="dataset",
-                local_dir=str(incoming),
-            )
-            zip_path = Path(zip_str)
+            local_zip = incoming / filename
+            if local_zip.exists() and local_zip.stat().st_size > 1_000_000_000:
+                zip_path = local_zip
+                print(
+                    f"[RWF-2000] Found local archive {zip_path.name} ({zip_path.stat().st_size / 1e9:.2f} GB); skipping download.",
+                    flush=True,
+                )
+            else:
+                print(f"[RWF-2000] Downloading {repo_id}/{filename} via hf_hub_download ...", flush=True)
+                zip_str = hf_hub_download(
+                    repo_id=repo_id,
+                    filename=filename,
+                    repo_type="dataset",
+                    local_dir=str(incoming),
+                )
+                zip_path = Path(zip_str)
             archive_sha = file_digest(zip_path, "sha256")
             print(
                 f"[RWF-2000] Archive ready ({zip_path.stat().st_size / 1e9:.2f} GB, sha256={archive_sha[:16]}...). Checking ZIP ...",

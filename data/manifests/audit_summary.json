@@ -4,18 +4,19 @@
       "background_only": 1
     },
     "same_resolution_by_zone": {
-      "background_only": 135705,
+      "background_only": 135703,
       "review_candidate": 8455
     }
   },
   "candidates_by_detector": {
-    "dinov2": 145016,
-    "phash": 5014,
-    "phash+dinov2": 28608
+    "dinov2": 146352,
+    "phash": 5076,
+    "phash+dinov2": 29111
   },
   "candidates_by_zone": {
-    "background_only": 169866,
-    "review_candidate": 8772
+    "auto_link": 4,
+    "background_only": 171336,
+    "review_candidate": 9199
   },
   "cross_dataset_21_pairs": {
     "airtlab/bus": {
@@ -31,7 +32,10 @@
       "status": "audited"
     },
     "airtlab/rwf2000": {
-      "status": "not_yet_acquired"
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
     },
     "airtlab/scfd": {
       "candidate_pairs": 0,
@@ -55,7 +59,10 @@
       "status": "audited"
     },
     "bus/rwf2000": {
-      "status": "not_yet_acquired"
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
     },
     "bus/scfd": {
       "candidate_pairs": 0,
@@ -73,7 +80,10 @@
       "status": "audited"
     },
     "hockey/rwf2000": {
-      "status": "not_yet_acquired"
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
     },
     "hockey/scfd": {
       "candidate_pairs": 0,
@@ -91,13 +101,19 @@
       "status": "audited"
     },
     "rwf2000/scfd": {
-      "status": "not_yet_acquired"
+      "candidate_pairs": 223,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 223,
+      "status": "audited"
     },
     "rwf2000/vid": {
       "status": "not_yet_acquired"
     },
     "rwf2000/vioperu": {
-      "status": "not_yet_acquired"
+      "candidate_pairs": 0,
+      "exact_sha256_groups": 0,
+      "priority_pairs": 0,
+      "status": "audited"
     },
     "scfd/vid": {
       "status": "not_yet_acquired"
@@ -116,27 +132,28 @@
     "airtlab",
     "bus",
     "hockey",
+    "rwf2000",
     "scfd",
     "vioperu"
   ],
   "datasets_pending": [
-    "rwf2000",
     "vid"
   ],
   "device_used": "cuda",
   "dinov2_model": "vit_base_patch14_dinov2.lvd142m",
   "dinov2_status": "completed",
   "exact_sha256_cross": {},
-  "exact_sha256_duplicate_groups": 4,
+  "exact_sha256_duplicate_groups": 15,
   "exact_sha256_within": {
     "hockey": 3,
+    "rwf2000": 11,
     "vioperu": 1
   },
   "fingerprint_version": "5x0-100:ph64:dh64:th64:v1",
-  "generated_at": "2026-12-31T14:46:57.281391+00:00",
-  "total_candidate_pairs": 178638,
-  "total_clips_audited": 3330,
-  "total_priority_pairs": 8772,
+  "generated_at": "2027-01-01T02:44:02.896880+00:00",
+  "total_candidate_pairs": 180539,
+  "total_clips_audited": 5330,
+  "total_priority_pairs": 9203,
   "within_dataset": {
     "airtlab": {
       "auto_link_pairs": 0,
@@ -149,8 +166,8 @@
     },
     "bus": {
       "auto_link_pairs": 0,
-      "background_only_pairs": 135706,
-      "candidate_pairs": 144161,
+      "background_only_pairs": 135704,
+      "candidate_pairs": 144159,
       "exact_sha256_groups": 0,
       "official_split_boundary_candidates": 46363,
       "priority_pairs": 8455,
@@ -158,12 +175,21 @@
     },
     "hockey": {
       "auto_link_pairs": 0,
-      "background_only_pairs": 28743,
-      "candidate_pairs": 28775,
+      "background_only_pairs": 28746,
+      "candidate_pairs": 28778,
       "exact_sha256_groups": 3,
       "official_split_boundary_candidates": 0,
       "priority_pairs": 32,
       "review_candidate_pairs": 32
+    },
+    "rwf2000": {
+      "auto_link_pairs": 4,
+      "background_only_pairs": 1469,
+      "candidate_pairs": 1677,
+      "exact_sha256_groups": 11,
+      "official_split_boundary_candidates": 9,
+      "priority_pairs": 208,
+      "review_candidate_pairs": 204
     },
     "scfd": {
       "auto_link_pairs": 0,

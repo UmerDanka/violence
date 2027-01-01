@@ -31,4 +31,4 @@ source:
   hf_mirror_file: "rwf2000.zip"
   original_repo: "https://github.com/mchengny/RWF2000-Video-Database-for-Violence-Detection"
   provenance_note: "Official repo withdrew videos for privacy; acquired strictly headless metrics-only via verified mirror (Zenodo 15687512 or HF backseollgi/RWF-2000) with exact count (2,000) and official split parity (1,600/400) checks."
-  status: "downloading"
+  status: "downloaded_local"

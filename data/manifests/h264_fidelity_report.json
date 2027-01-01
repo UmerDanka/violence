@@ -1,313 +1,313 @@
 {
-  "generated_at": "2026-12-31T13:19:11.783515+00:00",
+  "generated_at": "2027-01-01T02:32:47.205088+00:00",
   "nvdec_check_failed": [],
   "nvdec_check_passed": 50,
   "nvdec_check_tested": 50,
-  "psnr_db_mean": 44.425,
-  "psnr_db_min": 42.079,
+  "psnr_db_mean": 45.63,
+  "psnr_db_min": 41.99,
   "psnr_ssim_sample_count": 50,
   "samples": [
     {
-      "dataset": "hockey",
-      "file": "no23_xvid.mp4",
-      "psnr_db": 44.744,
-      "ssim": 0.9866
+      "dataset": "rwf2000",
+      "file": "39BFeYnbu-I_4.mp4",
+      "psnr_db": 44.9,
+      "ssim": 0.98947
     },
     {
       "dataset": "hockey",
-      "file": "fi203_xvid.mp4",
-      "psnr_db": 43.456,
-      "ssim": 0.98483
+      "file": "fi60_xvid.mp4",
+      "psnr_db": 46.356,
+      "ssim": 0.98905
     },
     {
       "dataset": "hockey",
-      "file": "fi123_xvid.mp4",
-      "psnr_db": 44.992,
-      "ssim": 0.9854
+      "file": "fi193_xvid.mp4",
+      "psnr_db": 43.254,
+      "ssim": 0.98654
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "_6-B11R9FJM_2.mp4",
+      "psnr_db": 47.174,
+      "ssim": 0.99278
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "0_DzLlklZa0_3.mp4",
+      "psnr_db": 48.995,
+      "ssim": 0.99568
     },
     {
       "dataset": "hockey",
-      "file": "no334_xvid.mp4",
-      "psnr_db": 44.523,
+      "file": "no474_xvid.mp4",
+      "psnr_db": 45.021,
       "ssim": 0.98648
     },
     {
       "dataset": "hockey",
-      "file": "fi354_xvid.mp4",
-      "psnr_db": 43.764,
-      "ssim": 0.98725
+      "file": "no165_xvid.mp4",
+      "psnr_db": 42.552,
+      "ssim": 0.98489
     },
     {
       "dataset": "hockey",
-      "file": "fi326_xvid.mp4",
-      "psnr_db": 43.686,
-      "ssim": 0.9877
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi306_xvid.mp4",
-      "psnr_db": 45.265,
-      "ssim": 0.9878
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi229_xvid.mp4",
-      "psnr_db": 43.656,
-      "ssim": 0.98799
-    },
-    {
-      "dataset": "hockey",
-      "file": "no32_xvid.mp4",
-      "psnr_db": 44.539,
+      "file": "fi479_xvid.mp4",
+      "psnr_db": 45.529,
       "ssim": 0.98705
     },
     {
-      "dataset": "hockey",
-      "file": "fi195_xvid.mp4",
-      "psnr_db": 42.079,
-      "ssim": 0.98196
+      "dataset": "rwf2000",
+      "file": "TYRFDVD_1112.mp4",
+      "psnr_db": 50.277,
+      "ssim": 0.99617
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "jOZLjdSi_0.mp4",
+      "psnr_db": 45.464,
+      "ssim": 0.9915
     },
     {
       "dataset": "hockey",
-      "file": "no274_xvid.mp4",
-      "psnr_db": 45.099,
-      "ssim": 0.98667
+      "file": "fi421_xvid.mp4",
+      "psnr_db": 45.294,
+      "ssim": 0.98911
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "Ri_poPbOu-k_1.mp4",
+      "psnr_db": 45.285,
+      "ssim": 0.99258
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "VfDyc4ORBSI_0.mp4",
+      "psnr_db": 51.85,
+      "ssim": 0.99689
     },
     {
       "dataset": "hockey",
-      "file": "no333_xvid.mp4",
-      "psnr_db": 44.307,
-      "ssim": 0.98529
+      "file": "fi218_xvid.mp4",
+      "psnr_db": 43.839,
+      "ssim": 0.98652
     },
     {
       "dataset": "hockey",
-      "file": "no473_xvid.mp4",
-      "psnr_db": 44.544,
-      "ssim": 0.98744
+      "file": "fi210_xvid.mp4",
+      "psnr_db": 43.833,
+      "ssim": 0.98795
     },
     {
       "dataset": "hockey",
-      "file": "no153_xvid.mp4",
-      "psnr_db": 42.897,
-      "ssim": 0.98402
+      "file": "fi446_xvid.mp4",
+      "psnr_db": 43.388,
+      "ssim": 0.98286
     },
     {
       "dataset": "hockey",
-      "file": "fi181_xvid.mp4",
-      "psnr_db": 44.633,
-      "ssim": 0.98492
+      "file": "no457_xvid.mp4",
+      "psnr_db": 44.737,
+      "ssim": 0.98689
     },
     {
       "dataset": "hockey",
-      "file": "no195_xvid.mp4",
-      "psnr_db": 45.489,
-      "ssim": 0.98834
+      "file": "no57_xvid.mp4",
+      "psnr_db": 44.982,
+      "ssim": 0.98629
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "dRlBBYvf_0.mp4",
+      "psnr_db": 43.418,
+      "ssim": 0.98865
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "tPpXT9VI_0.mp4",
+      "psnr_db": 43.998,
+      "ssim": 0.99227
     },
     {
       "dataset": "hockey",
-      "file": "fi490_xvid.mp4",
-      "psnr_db": 45.705,
-      "ssim": 0.98806
+      "file": "fi199_xvid.mp4",
+      "psnr_db": 45.114,
+      "ssim": 0.98796
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "M4syignQ_0.mp4",
+      "psnr_db": 44.853,
+      "ssim": 0.99186
     },
     {
       "dataset": "hockey",
-      "file": "fi12_xvid.mp4",
-      "psnr_db": 45.077,
-      "ssim": 0.98882
+      "file": "no384_xvid.mp4",
+      "psnr_db": 42.285,
+      "ssim": 0.9814
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "RIXaF_TkLlU_1.mp4",
+      "psnr_db": 46.603,
+      "ssim": 0.99079
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "g-qjkePEXQA_2.mp4",
+      "psnr_db": 43.918,
+      "ssim": 0.98818
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "I3rTHE3L_0.mp4",
+      "psnr_db": 43.529,
+      "ssim": 0.99045
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "jj9SJGft_0.mp4",
+      "psnr_db": 44.469,
+      "ssim": 0.9898
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "V726w0IKCp4_3.mp4",
+      "psnr_db": 46.385,
+      "ssim": 0.99409
     },
     {
       "dataset": "hockey",
-      "file": "fi128_xvid.mp4",
-      "psnr_db": 45.746,
-      "ssim": 0.98816
+      "file": "no463_xvid.mp4",
+      "psnr_db": 45.148,
+      "ssim": 0.98743
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "1Ytq2moWGdw_0.mp4",
+      "psnr_db": 45.191,
+      "ssim": 0.99601
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "RfqBhe5z_0.mp4",
+      "psnr_db": 44.091,
+      "ssim": 0.98985
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "__urlgot_235.mp4",
+      "psnr_db": 50.241,
+      "ssim": 0.99593
     },
     {
       "dataset": "hockey",
-      "file": "fi187_xvid.mp4",
-      "psnr_db": 44.24,
-      "ssim": 0.98668
+      "file": "fi124_xvid.mp4",
+      "psnr_db": 42.73,
+      "ssim": 0.98661
     },
     {
       "dataset": "hockey",
-      "file": "fi301_xvid.mp4",
-      "psnr_db": 43.395,
-      "ssim": 0.98645
+      "file": "no239_xvid.mp4",
+      "psnr_db": 45.108,
+      "ssim": 0.98717
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "fO2vb61DcUk_0.mp4",
+      "psnr_db": 43.752,
+      "ssim": 0.9897
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "videoplayback_1__55.mp4",
+      "psnr_db": 41.99,
+      "ssim": 0.98841
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "I-x0G5pAan0_0.mp4",
+      "psnr_db": 48.371,
+      "ssim": 0.99457
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "__urlgot_233.mp4",
+      "psnr_db": 50.486,
+      "ssim": 0.99607
     },
     {
       "dataset": "hockey",
-      "file": "fi315_xvid.mp4",
-      "psnr_db": 44.056,
-      "ssim": 0.98711
+      "file": "no223_xvid.mp4",
+      "psnr_db": 45.064,
+      "ssim": 0.98947
     },
     {
       "dataset": "hockey",
-      "file": "no116_xvid.mp4",
-      "psnr_db": 42.8,
-      "ssim": 0.98269
+      "file": "no444_xvid.mp4",
+      "psnr_db": 43.168,
+      "ssim": 0.98255
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "H_VQJU0Bqpc_2.mp4",
+      "psnr_db": 47.724,
+      "ssim": 0.99454
     },
     {
       "dataset": "hockey",
-      "file": "no205_xvid.mp4",
-      "psnr_db": 45.224,
-      "ssim": 0.99043
+      "file": "fi478_xvid.mp4",
+      "psnr_db": 45.736,
+      "ssim": 0.98745
     },
     {
       "dataset": "hockey",
-      "file": "fi125_xvid.mp4",
-      "psnr_db": 43.01,
-      "ssim": 0.98751
+      "file": "fi442_xvid.mp4",
+      "psnr_db": 43.66,
+      "ssim": 0.98449
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "PJDdPv2b9-s_0.mp4",
+      "psnr_db": 47.267,
+      "ssim": 0.98935
     },
     {
       "dataset": "hockey",
-      "file": "no168_xvid.mp4",
-      "psnr_db": 45.297,
-      "ssim": 0.98837
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi284_xvid.mp4",
-      "psnr_db": 45.211,
-      "ssim": 0.98481
-    },
-    {
-      "dataset": "hockey",
-      "file": "no310_xvid.mp4",
-      "psnr_db": 44.662,
-      "ssim": 0.98551
-    },
-    {
-      "dataset": "hockey",
-      "file": "no24_xvid.mp4",
-      "psnr_db": 45.338,
-      "ssim": 0.98983
-    },
-    {
-      "dataset": "hockey",
-      "file": "no298_xvid.mp4",
-      "psnr_db": 43.523,
-      "ssim": 0.9876
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi488_xvid.mp4",
-      "psnr_db": 46.139,
-      "ssim": 0.98755
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi303_xvid.mp4",
-      "psnr_db": 44.381,
-      "ssim": 0.98598
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi63_xvid.mp4",
-      "psnr_db": 44.854,
-      "ssim": 0.98574
-    },
-    {
-      "dataset": "hockey",
-      "file": "no194_xvid.mp4",
-      "psnr_db": 45.066,
-      "ssim": 0.98889
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi357_xvid.mp4",
-      "psnr_db": 45.987,
-      "ssim": 0.98854
-    },
-    {
-      "dataset": "hockey",
-      "file": "no397_xvid.mp4",
-      "psnr_db": 44.108,
-      "ssim": 0.98465
-    },
-    {
-      "dataset": "hockey",
-      "file": "no452_xvid.mp4",
-      "psnr_db": 44.67,
-      "ssim": 0.98683
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi106_xvid.mp4",
-      "psnr_db": 42.835,
-      "ssim": 0.98595
-    },
-    {
-      "dataset": "hockey",
-      "file": "no350_xvid.mp4",
-      "psnr_db": 45.297,
-      "ssim": 0.9894
-    },
-    {
-      "dataset": "hockey",
-      "file": "no394_xvid.mp4",
-      "psnr_db": 43.762,
-      "ssim": 0.98393
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi248_xvid.mp4",
-      "psnr_db": 43.437,
+      "file": "fi458_xvid.mp4",
+      "psnr_db": 45.117,
       "ssim": 0.98781
     },
     {
-      "dataset": "hockey",
-      "file": "no294_xvid.mp4",
-      "psnr_db": 45.478,
-      "ssim": 0.98637
+      "dataset": "rwf2000",
+      "file": "lUjx4FXvv34_0.mp4",
+      "psnr_db": 46.934,
+      "ssim": 0.99202
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "jCD7lUJQ7Xc_1.mp4",
+      "psnr_db": 46.21,
+      "ssim": 0.99375
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "TYsebroPeGY_1.mp4",
+      "psnr_db": 54.091,
+      "ssim": 0.99797
+    },
+    {
+      "dataset": "rwf2000",
+      "file": "6Dej3-k3MRE_0.mp4",
+      "psnr_db": 47.979,
+      "ssim": 0.99416
     },
     {
       "dataset": "hockey",
-      "file": "fi414_xvid.mp4",
-      "psnr_db": 43.38,
-      "ssim": 0.98713
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi244_xvid.mp4",
-      "psnr_db": 44.582,
-      "ssim": 0.98853
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi29_xvid.mp4",
-      "psnr_db": 45.455,
-      "ssim": 0.98766
-    },
-    {
-      "dataset": "hockey",
-      "file": "no82_xvid.mp4",
-      "psnr_db": 44.164,
-      "ssim": 0.98833
-    },
-    {
-      "dataset": "hockey",
-      "file": "no354_xvid.mp4",
-      "psnr_db": 44.02,
-      "ssim": 0.9845
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi410_xvid.mp4",
-      "psnr_db": 43.376,
-      "ssim": 0.98445
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi186_xvid.mp4",
-      "psnr_db": 44.143,
-      "ssim": 0.98793
-    },
-    {
-      "dataset": "hockey",
-      "file": "fi451_xvid.mp4",
-      "psnr_db": 45.155,
-      "ssim": 0.98736
+      "file": "fi260_xvid.mp4",
+      "psnr_db": 44.136,
+      "ssim": 0.98677
     }
   ],
-  "ssim_mean": 0.98679,
-  "ssim_min": 0.98196
+  "ssim_mean": 0.98992,
+  "ssim_min": 0.9814
 }

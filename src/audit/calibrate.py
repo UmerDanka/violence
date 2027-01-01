@@ -546,12 +546,135 @@ def create_review_app() -> Flask:
     return app
 
 
+def cmd_extend(top_bus: int = 90, cross_res_bus: int = 20, seed: int = 42) -> dict[str, Any]:
+    """Append Round-2 Tier-1 Bus pairs while preserving existing Round-1 pairs & labels."""
+    assert_tier1_visual_allowed("bus")
+    sample = read_json(SAMPLE_PATH)
+    if not sample or "pairs" not in sample:
+        raise FileNotFoundError(f"Missing Round-1 sample queue: {SAMPLE_PATH}")
+    cand_data = read_json(CANDIDATES_PATH)
+    if not cand_data:
+        raise FileNotFoundError(f"Missing candidates: {CANDIDATES_PATH}")
+    lookup = _load_clip_lookup()
+
+    existing_pairs: list[dict[str, Any]] = list(sample["pairs"])
+    seen_ids: set[str] = {p["id"] for p in existing_pairs}
+    rng = random.Random(seed)
+
+    # 1) Next top-scoring unreviewed Bus Violence pairs (prioritizing official-split boundary crossings).
+    bus_cands = [
+        p
+        for p in cand_data["pairs"]
+        if not p.get("is_cross_dataset")
+        and p.get("dataset_a") == "bus"
+        and p.get("dataset_b") == "bus"
+        and p["id"] not in seen_ids
+    ]
+
+    def _round2_key(p: dict[str, Any]) -> tuple[int, float, str]:
+        ra, rb = lookup.get(p["a"], {}), lookup.get(p["b"], {})
+        cross_official = (
+            0
+            if (
+                ra.get("official_split")
+                and rb.get("official_split")
+                and ra.get("official_split") != rb.get("official_split")
+            )
+            else 1
+        )
+        return (cross_official, -float(p.get("dup_score", 0.0)), p["id"])
+
+    bus_cands.sort(key=_round2_key)
+    added_top: list[dict[str, Any]] = []
+    for p in bus_cands[:top_bus]:
+        seen_ids.add(p["id"])
+        added_top.append(p | {"stratum": "round2_top_bus"})
+
+    # 2) Same-class, equal-duration (48f) cross-resolution Bus pairs (960x540 vs 1280x960)
+    # to empirically check whether Bus camera indices correspond to synced events.
+    bus_960 = [
+        r
+        for r in lookup.values()
+        if r["dataset"] == "bus" and (r.get("width"), r.get("height")) == (960, 540) and r.get("num_frames") == 48
+    ]
+    bus_1280 = [
+        r
+        for r in lookup.values()
+        if r["dataset"] == "bus" and (r.get("width"), r.get("height")) == (1280, 960) and r.get("num_frames") == 48
+    ]
+    rng.shuffle(bus_960)
+    rng.shuffle(bus_1280)
+    added_cross: list[dict[str, Any]] = []
+    for label_val in (1, 0):
+        c960 = [r for r in bus_960 if r["label"] == label_val]
+        c1280 = [r for r in bus_1280 if r["label"] == label_val]
+        target_k = cross_res_bus // 2
+        for ra, rb in zip(c960, c1280):
+            if len([x for x in added_cross if lookup[x["a"]]["label"] == label_val]) >= target_k:
+                break
+            pid = "-".join(sorted((ra["video_id"], rb["video_id"])))
+            if pid in seen_ids:
+                continue
+            seen_ids.add(pid)
+            added_cross.append(
+                {
+                    "id": pid,
+                    "a": ra["video_id"],
+                    "b": rb["video_id"],
+                    "dataset_a": "bus",
+                    "dataset_b": "bus",
+                    "is_cross_dataset": False,
+                    "source": "cross_res_check",
+                    "phash": 0.0,
+                    "dhash": 0.0,
+                    "hits": 0,
+                    "offset": 0,
+                    "motion": 0.0,
+                    "dino_mean_cos": None,
+                    "dino_max_cos": None,
+                    "dino_aligned_cos": None,
+                    "dino_aligned_min_cos": None,
+                    "dino_delta_cos": None,
+                    "dup_score": 0.0,
+                    "zone": "cross_cam_check",
+                    "priority": False,
+                    "stratum": "bus_cross_cam_check",
+                }
+            )
+
+    combined = existing_pairs + added_top + added_cross
+    strata_counts = Counter(p["stratum"] for p in combined)
+    ds_counts = Counter(p["dataset_a"] for p in combined)
+    payload = {
+        "generated_at": datetime.now(UTC).isoformat(),
+        "seed": seed,
+        "round1_n": len(existing_pairs),
+        "round2_top_bus_n": len(added_top),
+        "round2_cross_cam_bus_n": len(added_cross),
+        "actual_n": len(combined),
+        "strata_counts": dict(strata_counts),
+        "dataset_counts": dict(ds_counts),
+        "pairs": combined,
+    }
+    write_json(SAMPLE_PATH, payload)
+    print(
+        f"[Calibrate] Extended sample: {len(existing_pairs)} + {len(added_top)} top_bus + "
+        f"{len(added_cross)} cross_cam_bus = {len(combined)} total pairs -> {SAMPLE_PATH.as_posix()}",
+        flush=True,
+    )
+    return payload
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Stratified Tier-1 dedup calibration")
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_s = sub.add_parser("sample", help="Build ~60-pair stratified Tier-1 sample")
     p_s.add_argument("--n", type=int, default=60)
     p_s.add_argument("--seed", type=int, default=42)
+    p_e = sub.add_parser("extend", help="Append Round-2 Tier-1 Bus pairs (keeps Round-1 labels)")
+    p_e.add_argument("--top-bus", type=int, default=90)
+    p_e.add_argument("--cross-res-bus", type=int, default=20)
+    p_e.add_argument("--seed", type=int, default=42)
     p_r = sub.add_parser("review", help="Launch loopback-only Tier-1 review UI")
     p_r.add_argument("--port", type=int, default=8878)
     p_f = sub.add_parser("fit", help="Fit leakage-averse threshold tau* from labels")
@@ -560,6 +683,8 @@ def main() -> None:
 
     if args.cmd == "sample":
         cmd_sample(n_total=args.n, seed=args.seed)
+    elif args.cmd == "extend":
+        cmd_extend(top_bus=args.top_bus, cross_res_bus=args.cross_res_bus, seed=args.seed)
     elif args.cmd == "review":
         app = create_review_app()
         print(f"[Calibrate] Open http://127.0.0.1:{args.port}/ (loopback only, Tier-1 only)", flush=True)

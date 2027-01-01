@@ -68,7 +68,7 @@
       "probe_error_samples": [],
       "probe_errors": 0,
       "standardization_counts": {
-        "transcode_h264": 1000
+        "cached": 1000
       },
       "standardization_error_samples": [],
       "standardization_errors": 0,
@@ -80,6 +80,67 @@
       ],
       "total_clips": 1000,
       "unique_resolutions": 1
+    },
+    "rwf2000": {
+      "codecs": {
+        "mjpeg:Baseline:L-99:yuvj420p": 2000
+      },
+      "compliance_counts": {
+        "transcode_h264": 2000
+      },
+      "num_frames_max": 150,
+      "num_frames_min": 150,
+      "probe_error_samples": [],
+      "probe_errors": 0,
+      "standardization_counts": {
+        "transcode_h264": 2000
+      },
+      "standardization_error_samples": [],
+      "standardization_errors": 0,
+      "top_resolutions": [
+        [
+          "320x240",
+          700
+        ],
+        [
+          "1280x720",
+          628
+        ],
+        [
+          "640x360",
+          169
+        ],
+        [
+          "480x360",
+          89
+        ],
+        [
+          "1920x1080",
+          31
+        ],
+        [
+          "398x224",
+          22
+        ],
+        [
+          "352x288",
+          16
+        ],
+        [
+          "406x720",
+          14
+        ],
+        [
+          "426x240",
+          14
+        ],
+        [
+          "960x720",
+          13
+        ]
+      ],
+      "total_clips": 2000,
+      "unique_resolutions": 77
     },
     "scfd": {
       "codecs": {
@@ -210,5 +271,5 @@
       "unique_resolutions": 10
     }
   },
-  "generated_at": "2026-12-31T13:14:53.268636+00:00"
+  "generated_at": "2027-01-01T02:07:19.667911+00:00"
 }

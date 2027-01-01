@@ -100,7 +100,7 @@
       "unique_sha256": 1400,
       "zones": {
         "auto_link": 0,
-        "background_only": 135706,
+        "background_only": 135704,
         "review_candidate": 8455
       }
     },
@@ -144,8 +144,65 @@
       "unique_sha256": 997,
       "zones": {
         "auto_link": 0,
-        "background_only": 28743,
+        "background_only": 28746,
         "review_candidate": 32
+      }
+    },
+    "rwf2000": {
+      "auto_linked_pairs": 4,
+      "blockers": [],
+      "calibrated_linked_pairs": 4,
+      "clips": 2000,
+      "clusters": 1982,
+      "files": {
+        "grouped": {
+          "frozen": true,
+          "path": "data/splits/rwf2000.csv",
+          "sha256": "0ad6a56407a2a7319d71907d938341608b7bac6566f4824f22df5a5a54ae90c5"
+        },
+        "official": {
+          "frozen": true,
+          "path": "data/splits/rwf2000_official.csv",
+          "sha256": "9fd941b8eca20666deeeb787d0f176927a11b58d82219ccede920e422fd94f2f"
+        }
+      },
+      "folds_nv_v": [
+        [
+          200,
+          200
+        ],
+        [
+          200,
+          200
+        ],
+        [
+          200,
+          200
+        ],
+        [
+          200,
+          200
+        ],
+        [
+          200,
+          200
+        ]
+      ],
+      "multi_camera_event_map_status": null,
+      "official_split_audit": {
+        "confirmed_affected_test_clips": 8,
+        "confirmed_leakage_fraction": 0.02,
+        "confirmed_shared_clusters": 8,
+        "provisional": false,
+        "test_clips": 400,
+        "train_clips": 1600,
+        "unresolved_cross_split_priority_pairs": 0
+      },
+      "unique_sha256": 1989,
+      "zones": {
+        "auto_link": 4,
+        "background_only": 1469,
+        "review_candidate": 427
       }
     },
     "scfd": {
@@ -189,7 +246,7 @@
       "zones": {
         "auto_link": 0,
         "background_only": 0,
-        "review_candidate": 0
+        "review_candidate": 223
       }
     },
     "vioperu": {
@@ -237,9 +294,8 @@
       }
     }
   },
-  "generated_at": "2027-01-01T00:52:47.604017+00:00",
+  "generated_at": "2027-01-01T02:44:25.205206+00:00",
   "missing_datasets": [
-    "rwf2000",
     "vid"
   ],
   "schema": [
