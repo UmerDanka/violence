@@ -5,6 +5,7 @@ allow_visual_export: true
 license: "CC BY 4.0"
 year: 2020
 domain: "indoor_fixed_cctv"
+capture_setting: "staged"
 role: "Hard benign false-positive & dual-camera grouping benchmark + Tier-1 visuals"
 expected_clips: 350
 expected_counts:

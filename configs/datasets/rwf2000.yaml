@@ -5,6 +5,7 @@ allow_visual_export: false
 license: "Research-only (metrics-only governance)"
 year: 2020
 domain: "real_world_youtube_cctv"
+capture_setting: "unstaged"
 role: "Primary CCTV SOTA anchor + Official 80/20 audit + V-JEPA 2.1-B 224 vs 384 control"
 expected_clips: 2000
 expected_counts:

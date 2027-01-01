@@ -5,6 +5,7 @@ allow_visual_export: false
 license: "Research-only legacy broadcast control (metrics-only governance)"
 year: 2011
 domain: "nhl_broadcast_sports"
+capture_setting: "unstaged"
 role: "Legacy continuity + broadcast domain-shift & static single-frame shortcut stress test"
 expected_clips: 1000
 expected_counts:

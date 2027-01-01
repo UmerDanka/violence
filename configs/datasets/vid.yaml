@@ -5,6 +5,7 @@ allow_visual_export: true
 license: "CC0 1.0"
 year: 2024
 domain: "handheld_smartphone_and_cctv"
+capture_setting: "staged"
 role: "Primary consented cross-view / handheld generalization benchmark + Tier-1 visuals"
 expected_clips: 3020
 expected_counts:

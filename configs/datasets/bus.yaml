@@ -5,6 +5,7 @@ allow_visual_export: true
 license: "CC BY-NC 4.0"
 year: 2022
 domain: "moving_bus_cctv"
+capture_setting: "staged"
 role: "Primary consented CCTV anchor + Official 80/20 audit + Tier-1 qualitative visuals"
 expected_clips: 1400
 expected_counts:

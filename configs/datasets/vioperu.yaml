@@ -5,6 +5,7 @@ allow_visual_export: false
 license: "Research-only (metrics-only governance)"
 year: 2024
 domain: "municipal_street_cctv"
+capture_setting: "unstaged"
 role: "Small-data fine-tuning vs. zero-shot municipal street CCTV target"
 expected_clips: 280
 expected_counts:

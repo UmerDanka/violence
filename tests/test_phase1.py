@@ -44,6 +44,7 @@ def test_all_7_dataset_yamls_valid_and_clean() -> None:
         cfg = yaml.safe_load(raw)
         assert cfg["dataset_tier"] in (1, 2, 3)
         assert cfg["allow_visual_export"] is (cfg["dataset_tier"] == 1)
+        assert cfg["capture_setting"] in ("staged", "unstaged")
         total_clips += int(cfg["expected_clips"])
     assert total_clips == 8350
 
@@ -183,3 +184,19 @@ def test_calibration_fit_selects_leakage_averse_threshold() -> None:
     client = app.test_client()
     resp = client.get("/video/nonexistent_tier2_id")
     assert resp.status_code == 404
+
+
+def test_calibration_fit_negative_ceiling_when_zero_positives() -> None:
+    from src.audit.calibrate import fit_calibration
+
+    sample_pairs = [
+        {"id": f"n{i}", "dup_score": 0.40 + 0.03 * i, "zone": "review_candidate", "stratum": "gray_zone"}
+        for i in range(12)
+    ]
+    labels = {f"n{i}": {"decision": "different"} for i in range(12)}
+    report = fit_calibration(sample_pairs, labels, target_recall=0.98)
+    assert report["calibration_mode"] == "empirical_negative_ceiling"
+    assert report["positive_duplicate"] == 0
+    assert report["tau_star"] == 0.75
+    assert report["metrics_at_tau_star"]["fpr"] == 0.0
+    assert 0.0 < report["clopper_pearson_95_upper_residual_rate"] < 0.25

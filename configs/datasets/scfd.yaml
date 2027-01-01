@@ -5,6 +5,7 @@ allow_visual_export: false
 license: "Research-only (metrics-only governance)"
 year: 2019
 domain: "real_world_cctv"
+capture_setting: "unstaged"
 role: "Small-data fine-tuning vs. zero-shot target + Phase 2 Fold-0 smoke test dataset"
 expected_clips: 300
 expected_counts:

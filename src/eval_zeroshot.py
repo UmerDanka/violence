@@ -71,20 +71,29 @@ def run_zeroshot(
         train=False,
     )
 
+    source_cfg = load_dataset_config(source_dataset)
+    source_setting = str(source_cfg.get("capture_setting", "unknown"))
     target_list = targets or [d for d in ALL_DATASETS if d != source_dataset]
     fold_list = folds or [0, 1, 2, 3, 4]
     results: dict[str, Any] = {
         "model": model_name,
         "source_dataset": source_dataset,
+        "source_capture_setting": source_setting,
         "folds": fold_list,
         "targets": {},
     }
 
     for target in target_list:
         ds_cfg = load_dataset_config(target)
+        target_setting = str(ds_cfg.get("capture_setting", "unknown"))
+        transfer_regime = f"{source_setting}_to_{target_setting}"
         split_path = REPO_ROOT / ds_cfg["split_csv"]
         if not split_path.exists():
-            results["targets"][target] = {"status": "split_not_frozen"}
+            results["targets"][target] = {
+                "status": "split_not_frozen",
+                "target_capture_setting": target_setting,
+                "transfer_regime": transfer_regime,
+            }
             continue
         excluded = load_exclusions(source_dataset, target)
         rows = [r for r in read_split_csv(split_path) if r["video_id"] not in excluded]
@@ -135,6 +144,8 @@ def run_zeroshot(
 
         results["targets"][target] = {
             "status": "ok",
+            "target_capture_setting": target_setting,
+            "transfer_regime": transfer_regime,
             "evaluated_clips": len(rows),
             "excluded_overlap_clips": len(excluded),
             "n_folds": len(per_fold),

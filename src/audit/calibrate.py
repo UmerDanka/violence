@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import random
 import secrets
 from collections import Counter
@@ -221,21 +222,35 @@ def fit_calibration(
     n_neg = int((1 - y).sum())
     label_counts = Counter(raw_lbl for _, _, raw_lbl in rows)
 
-    # Sweep candidate thresholds across unique observed scores + fine grid.
-    grid = np.unique(np.concatenate([np.linspace(0.0, 1.0, 101), scores]))
-    best: dict[str, Any] | None = None
-    best_f1: dict[str, Any] | None = None
-    for tau in grid:
-        m = _metrics_at_threshold(scores, y, float(tau))
-        if best_f1 is None or (m["f1"], m["threshold"]) > (best_f1["f1"], best_f1["threshold"]):
-            best_f1 = m
-        if m["recall"] >= target_recall and (
-            best is None
-            or (m["precision"], m["threshold"]) > (best["precision"], best["threshold"])
-        ):
-            best = m
-    chosen = best or best_f1
-    assert chosen is not None
+    # When zero positive duplicates exist in the Tier-1 review sample (e.g. all
+    # 60 stratified pairs confirmed negative), lock an empirical negative-ceiling
+    # threshold just above max_negative_score (rounded up to nearest 0.05) and
+    # report the exact one-sided 95% Clopper-Pearson upper bound on residual rate.
+    max_neg_score = float(scores[y == 0].max()) if n_neg > 0 else None
+    clopper_pearson_95_upper = None
+    if n_pos == 0:
+        assert max_neg_score is not None
+        calibration_mode = "empirical_negative_ceiling"
+        tau_star = round(min(0.95, math.ceil((max_neg_score + 1e-4) * 20.0) / 20.0), 4)
+        chosen = _metrics_at_threshold(scores, y, tau_star)
+        best_f1 = chosen
+        clopper_pearson_95_upper = round(1.0 - 0.05 ** (1.0 / len(rows)), 4)
+    else:
+        calibration_mode = "supervised_recall_constrained"
+        grid = np.unique(np.concatenate([np.linspace(0.0, 1.0, 101), scores]))
+        best: dict[str, Any] | None = None
+        best_f1 = None
+        for tau in grid:
+            m = _metrics_at_threshold(scores, y, float(tau))
+            if best_f1 is None or (m["f1"], m["threshold"]) > (best_f1["f1"], best_f1["threshold"]):
+                best_f1 = m
+            if m["recall"] >= target_recall and (
+                best is None
+                or (m["precision"], m["threshold"]) > (best["precision"], best["threshold"])
+            ):
+                best = m
+        chosen = best or best_f1
+        assert chosen is not None
 
     # Verify auto_link precision separately
     auto_rows = [(p, lbl) for p, lbl, _ in rows if p.get("zone") == "auto_link"]
@@ -296,9 +311,12 @@ def fit_calibration(
 
     return {
         "generated_at": datetime.now(UTC).isoformat(),
+        "calibration_mode": calibration_mode,
         "score_field": "dup_score",
         "target_recall": target_recall,
         "tau_star": chosen["threshold"],
+        "max_negative_score": round(max_neg_score, 4) if max_neg_score is not None else None,
+        "clopper_pearson_95_upper_residual_rate": clopper_pearson_95_upper,
         "labeled_pairs": len(rows),
         "positive_duplicate": n_pos,
         "negative_same_scene": int(label_counts.get("same_scene", 0)),

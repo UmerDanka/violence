@@ -167,12 +167,19 @@ def run_splitter() -> dict[str, Any]:
     for ds in sorted(datasets_map.keys()):
         clips = datasets_map[ds]
         blockers = []
+        bus_event_status = None
         if pending_pri[ds] > 0:
             blockers.append(
                 f"Review candidates pending (run `calibrate sample/review/fit`): {pending_pri[ds]}"
             )
-        if ds == "bus" and not bus_ready:
-            blockers.append("Missing verified multi-camera event_id map (data/bus_events.csv)")
+        if ds == "bus":
+            if bus_ready:
+                bus_event_status = "verified_loaded"
+            elif tau_star is not None:
+                # Never fabricate unverified event IDs; document provenance gap cleanly.
+                bus_event_status = "unavailable_in_official_zenodo_7044203"
+            else:
+                blockers.append("Missing verified multi-camera event_id map (data/bus_events.csv)")
 
         grouped_folds = _assign_folds(clips, n_splits=5)
         official_info: dict[str, Any] = {}
@@ -242,6 +249,7 @@ def run_splitter() -> dict[str, Any]:
             "auto_linked_pairs": auto_linked_count.get(ds, 0),
             "calibrated_linked_pairs": cal_linked_count.get(ds, 0),
             "blockers": blockers,
+            "multi_camera_event_map_status": bus_event_status,
             "official_split_audit": official_info,
             "files": files_out,
         }
