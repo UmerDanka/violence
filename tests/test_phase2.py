@@ -1,0 +1,101 @@
+"""Phase 2-4 verification tests: metrics, cascade/Bayes, ethics, factory, and SACF queue."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from src.cascade_bayes import bayes_rare_event_metrics, tune_cascade_gates
+from src.metrics import (
+    cluster_bootstrap_ci,
+    compute_binary_metrics,
+    exact_mcnemar_test,
+    find_validation_thresholds,
+)
+from src.models.factory import build_param_groups, list_model_configs, load_model_config
+from src.plan_runs import build_sacf_queue
+from src.train import partition_rows
+from src.viz_tier1 import export_strip
+
+
+def test_metrics_bootstrap_and_mcnemar() -> None:
+    y = np.array([0, 0, 0, 0, 0, 1, 1, 1, 1, 1])
+    p = np.array([0.1, 0.2, 0.3, 0.4, 0.6, 0.45, 0.7, 0.8, 0.9, 0.95])
+    clusters = np.array(["c0", "c0", "c1", "c1", "c2", "c3", "c3", "c4", "c4", "c5"])
+    m = compute_binary_metrics(y, p, 0.5)
+    assert m["accuracy"] == pytest.approx(0.8)
+    assert 0.0 <= m["fpr_at_95_recall"] <= 1.0
+    thrs = find_validation_thresholds(y, p)
+    assert "youden_j" in thrs and "fixed_spec_95" in thrs
+    ci = cluster_bootstrap_ci(y, p, clusters, n_resamples=200, n_auc_resamples=100, seed=42)
+    assert ci["accuracy"]["ci95_low"] <= m["accuracy"] <= ci["accuracy"]["ci95_high"]
+    assert "roc_auc" in ci
+    mc = exact_mcnemar_test(y, (p >= 0.5).astype(int), y)
+    assert mc["b_only_correct"] == 2 and mc["a_only_correct"] == 0
+
+
+def test_bayes_rare_event_and_cascade_gates() -> None:
+    br = bayes_rare_event_metrics(sensitivity=0.95, specificity=0.99, prevalences=(0.01, 0.001))
+    assert br["pi_0.01"]["false_alarms_per_1k"] == pytest.approx(9.9, abs=0.05)
+    assert 0.48 < br["pi_0.01"]["ppv"] < 0.50
+    assert br["pi_0.001"]["false_alarms_per_1k"] == pytest.approx(9.99, abs=0.05)
+    # Cascade test
+    yv = np.array([0] * 10 + [1] * 10)
+    p1 = np.array([0.05] * 8 + [0.45, 0.55] + [0.45, 0.55] + [0.95] * 8)
+    p2 = np.array([0.05] * 10 + [0.95] * 10)
+    lo, hi = tune_cascade_gates(yv, p1, p2, max_f1_drop=0.005)
+    assert 0.0 <= lo <= hi <= 1.0
+    esc = (p1 >= lo) & (p1 <= hi)
+    assert esc.mean() < 1.0
+
+
+def test_viz_tier1_blocks_tier2_tier3(tmp_path: Path) -> None:
+    for ds in ("rwf2000", "scfd", "vioperu", "hockey"):
+        with pytest.raises(PermissionError):
+            export_strip(ds, "fake_id", tmp_path / f"{ds}.png")
+
+
+def test_factory_configs_and_layer_decay_param_groups() -> None:
+    assert len(list_model_configs(wave=1)) == 6
+    assert len(list_model_configs(wave=2)) == 2
+    assert len(list_model_configs(wave=3)) == 1
+    with pytest.raises(ValueError, match="dropped"):
+        load_model_config("x3d_s")
+
+    from src.models.videomae_v2 import VideoMAEv2Classifier
+
+    model = VideoMAEv2Classifier(embed_dim=384, depth=12, num_heads=6, num_classes=2)
+    groups = build_param_groups(model, peak_lr=1e-4, weight_decay=0.05, layer_decay=0.75)
+    lrs = sorted({round(g["lr"], 8) for g in groups})
+    assert len(lrs) > 2
+    assert any(g["weight_decay"] == 0.0 for g in groups)
+    assert any(g["weight_decay"] == 0.05 for g in groups)
+
+
+def test_plan_runs_counts_6_and_7_datasets() -> None:
+    q6 = build_sacf_queue(include_vid=False)
+    assert q6["counts_by_phase"]["wave1"] == 6 * 6 * 5
+    assert q6["counts_by_phase"]["wave2"] == 2 * 6 * 5
+    assert q6["counts_by_phase"]["e1_official"] == 8 * 2 * 4
+    assert q6["counts_by_phase"]["e3_res_control"] == 5
+    assert q6["counts_by_phase"]["wave3_ceiling"] == 10
+
+    q7 = build_sacf_queue(include_vid=True)
+    assert q7["counts_by_phase"]["wave1"] == 6 * 7 * 5
+    assert q7["counts_by_phase"]["wave2"] == 2 * 7 * 5
+
+
+def test_partition_rows_rotating_60_20_20_and_official() -> None:
+    rows = [{"video_id": f"v{k}_{i}", "fold": k} for k in range(5) for i in range(10)]
+    tr, va, te = partition_rows(rows, fold=0, split_mode="grouped")
+    assert (len(tr), len(va), len(te)) == (30, 10, 10)
+    assert {r["fold"] for r in te} == {0}
+    assert {r["fold"] for r in va} == {1}
+    assert {r["fold"] for r in tr} == {2, 3, 4}
+
+    tr_o, va_o, te_o = partition_rows(rows, fold=2, split_mode="official")
+    assert {r["fold"] for r in te_o} == {0}
+    assert {r["fold"] for r in va_o} == {3}
+    assert {r["fold"] for r in tr_o} == {1, 2, 4}

@@ -79,8 +79,19 @@ class VJEPA2Classifier(nn.Module):
     def __init__(self, encoder: nn.Module, embed_dim: int, num_classes: int = 2) -> None:
         super().__init__()
         self.encoder = encoder
+        self.num_layers = len(getattr(encoder, "blocks", [])) or 12
         self.norm = nn.LayerNorm(embed_dim, elementwise_affine=False)
         self.head = nn.Linear(embed_dim, num_classes)
+
+    def get_layer_id(self, param_name: str) -> int:
+        if "blocks." in param_name:
+            parts = param_name.split(".")
+            for i, p in enumerate(parts):
+                if p == "blocks" and i + 1 < len(parts) and parts[i + 1].isdigit():
+                    return int(parts[i + 1]) + 1
+        if param_name.startswith(("norm.", "head.")):
+            return self.num_layers + 1
+        return 0
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if x.size(2) % 2:
@@ -94,17 +105,38 @@ def _sha256(path: Path) -> str:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def _build_vjepa2(cfg: dict[str, Any], pretrained: bool, num_classes: int) -> nn.Module:
+def _build_vjepa2(
+    cfg: dict[str, Any], pretrained: bool, num_classes: int
+) -> nn.Module:
     loader = cfg["loader"]
     # Always load architecture with pretrained=False because upstream hub helper
     # may reference a localhost URL; fetch Meta's HTTPS checkpoint explicitly.
-    encoder, predictor = torch.hub.load(
-        loader["hub_repo"],
-        loader["entrypoint"],
-        pretrained=False,
-        trust_repo=True,
-        skip_validation=True,
-    )
+    # Pre-import timm/torchvision before isolating `src` so torchvision fake-op
+    # registration doesn't inspect vjepa2's namespace `src` package.
+    import timm  # noqa: F401
+
+    # facebookresearch/vjepa2 uses a top-level package named `src`, which collides
+    # with our repo's `src` package when invoked via `python -m src.train`.
+    repo_dir = str(REPO_ROOT)
+    stashed_mods = {k: v for k, v in sys.modules.items() if k == "src" or k.startswith("src.")}
+    stashed_path = list(sys.path)
+    for k in stashed_mods:
+        del sys.modules[k]
+    sys.path = [p for p in sys.path if p not in ("", repo_dir)]
+    try:
+        encoder, predictor = torch.hub.load(
+            loader["hub_repo"],
+            loader["entrypoint"],
+            pretrained=False,
+            trust_repo=True,
+            skip_validation=True,
+        )
+    finally:
+        for k in list(sys.modules):
+            if k == "src" or k.startswith("src."):
+                del sys.modules[k]
+        sys.modules.update(stashed_mods)
+        sys.path = stashed_path
     del predictor
     if pretrained:
         url = loader["weights_url"]
@@ -130,10 +162,16 @@ def _build_vjepa2(cfg: dict[str, Any], pretrained: bool, num_classes: int) -> nn
 
 
 def build_model(
-    name: str, pretrained: bool = True, num_classes: int = 2
+    name: str,
+    pretrained: bool = True,
+    num_classes: int = 2,
+    input_size: int | None = None,
 ) -> tuple[nn.Module, dict[str, Any]]:
-    """Build model from configs/models/<name>.yaml."""
+    """Build any of the 9 Q1 benchmark models from configs/models/<name>.yaml."""
     cfg = load_model_config(name)
+    if input_size is not None:
+        cfg = dict(cfg)
+        cfg["input_size"] = int(input_size)
     loader = cfg["loader"]
     source = loader["source"]
 
@@ -165,10 +203,60 @@ def build_model(
     if source == "facebook_vjepa2":
         return _build_vjepa2(cfg, pretrained=pretrained, num_classes=num_classes), cfg
 
-    if source == "huggingface_hub":
-        raise NotImplementedError(
-            f"Model '{name}' ({loader['repo_id']}) checkpoint adapter is scheduled "
-            "for Phase 2 smoke test on SACF/Linux CUDA."
-        )
+    if name in ("videomae_v2_s", "videomae_v2_b"):
+        from .videomae_v2 import build_videomae_v2
+
+        return build_videomae_v2(
+            cfg, pretrained=pretrained, num_classes=num_classes, input_size=input_size
+        ), cfg
+
+    if name == "videomamba_s":
+        from .videomamba import build_videomamba
+
+        return build_videomamba(cfg, pretrained=pretrained, num_classes=num_classes), cfg
+
+    if name == "internvideo_next_b":
+        from .internvideo_next import build_internvideo_next
+
+        return build_internvideo_next(cfg, pretrained=pretrained, num_classes=num_classes), cfg
 
     raise ValueError(f"Unsupported loader source '{source}' for model '{name}'")
+
+
+def build_param_groups(
+    model: nn.Module,
+    peak_lr: float,
+    weight_decay: float,
+    layer_decay: float = 1.0,
+) -> list[dict[str, Any]]:
+    """Build AdamW parameter groups with optional layer-wise LR decay & no-WD norms/biases."""
+    use_ld = layer_decay < 1.0 and hasattr(model, "get_layer_id") and hasattr(model, "num_layers")
+    num_layers = int(getattr(model, "num_layers", 0)) if use_ld else 0
+
+    groups: dict[tuple[int, float], dict[str, Any]] = {}
+    for pname, param in model.named_parameters():
+        if not param.requires_grad:
+            continue
+        no_wd = (
+            param.ndim <= 1
+            or pname.endswith(".bias")
+            or "norm" in pname.lower()
+            or "pos_embed" in pname.lower()
+        )
+        wd = 0.0 if no_wd else float(weight_decay)
+        if use_ld:
+            lid = int(model.get_layer_id(pname))  # type: ignore[operator]
+            scale = layer_decay ** max(0, (num_layers + 1) - lid)
+        else:
+            lid = 0
+            scale = 1.0
+        key = (lid, wd)
+        if key not in groups:
+            groups[key] = {
+                "params": [],
+                "lr": float(peak_lr) * scale,
+                "weight_decay": wd,
+                "lr_scale": scale,
+            }
+        groups[key]["params"].append(param)
+    return list(groups.values())

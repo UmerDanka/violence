@@ -29,6 +29,8 @@ checkpoints/
 runs/
 results/logits/
 results/checkpoints/
+results/runs/
+results/smoke/
 
 # Media, archives, torrents, and binary weights (never commit)
 *.mp4
