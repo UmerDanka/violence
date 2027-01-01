@@ -192,31 +192,48 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
     tf_eval = FullFrameVideoTransform(size=input_size, mean=mean, std=std, train=False)
 
     ds_cls = Static1FDataset if args.static_1f else VideoClipDataset
-    tr_ds = ds_cls(train_rows, num_frames=num_frames, transform=tf_train, decoder=args.decoder)
-    va_ds = ds_cls(val_rows, num_frames=num_frames, transform=tf_eval, decoder=args.decoder)
-    te_ds = ds_cls(test_rows, num_frames=num_frames, transform=tf_eval, decoder=args.decoder)
+    decoded_cache_dir = (
+        None
+        if str(args.decoded_cache).strip().lower() in ("", "none")
+        else args.decoded_cache
+    )
+    tr_ds = ds_cls(
+        train_rows,
+        num_frames=num_frames,
+        transform=tf_train,
+        decoder=args.decoder,
+        dataset=args.dataset,
+        decoded_cache_dir=decoded_cache_dir,
+    )
+    va_ds = ds_cls(
+        val_rows,
+        num_frames=num_frames,
+        transform=tf_eval,
+        decoder=args.decoder,
+        dataset=args.dataset,
+        decoded_cache_dir=decoded_cache_dir,
+    )
+    te_ds = ds_cls(
+        test_rows,
+        num_frames=num_frames,
+        transform=tf_eval,
+        decoder=args.decoder,
+        dataset=args.dataset,
+        decoded_cache_dir=decoded_cache_dir,
+    )
 
-    tr_loader = DataLoader(
-        tr_ds,
-        batch_size=args.batch_size,
-        shuffle=True,
-        num_workers=args.num_workers,
-        pin_memory=device.type == "cuda",
-    )
-    va_loader = DataLoader(
-        va_ds,
-        batch_size=args.batch_size,
-        shuffle=False,
-        num_workers=args.num_workers,
-        pin_memory=device.type == "cuda",
-    )
-    te_loader = DataLoader(
-        te_ds,
-        batch_size=args.batch_size,
-        shuffle=False,
-        num_workers=args.num_workers,
-        pin_memory=device.type == "cuda",
-    )
+    loader_kwargs: dict[str, Any] = {
+        "batch_size": args.batch_size,
+        "num_workers": args.num_workers,
+        "pin_memory": device.type == "cuda",
+    }
+    if args.num_workers > 0:
+        loader_kwargs["persistent_workers"] = True
+        loader_kwargs["prefetch_factor"] = 2
+
+    tr_loader = DataLoader(tr_ds, shuffle=True, **loader_kwargs)
+    va_loader = DataLoader(va_ds, shuffle=False, **loader_kwargs)
+    te_loader = DataLoader(te_ds, shuffle=False, **loader_kwargs)
 
     eff_bs = int(train_cfg["batching"]["effective_batch_size"])
     grad_accum = max(1, math.ceil(eff_bs / args.batch_size))
@@ -308,7 +325,13 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
             best_key = cur_key
             best_epoch = epoch
             no_improve = 0
-            torch.save({"model": model.state_dict(), "epoch": epoch, "val_metrics": val_m}, best_ckpt)
+            state_to_save = model.state_dict()
+            if args.ckpt_dtype == "bf16" and use_bf16:
+                state_to_save = {
+                    k: (v.detach().to(torch.bfloat16) if v.is_floating_point() else v.detach())
+                    for k, v in state_to_save.items()
+                }
+            torch.save({"model": state_to_save, "epoch": epoch, "val_metrics": val_m}, best_ckpt)
             _write_oof_csv(out_dir / "val_oof.csv", val_recs)
         else:
             no_improve += 1
@@ -385,6 +408,10 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
     }
     write_json(out_dir / "history.json", history)
     write_json(out_dir / "summary.json", summary)
+    # Remove bulky optimizer resume state on completion to protect SACF's 96 GB /home quota.
+    last_ckpt.unlink(missing_ok=True)
+    if args.drop_ckpt_after_eval:
+        best_ckpt.unlink(missing_ok=True)
     print(
         f"[DONE] {args.model} on {args.dataset} fold={args.fold} ({args.split_mode}) | "
         f"test_f1={test_m['macro_f1']:.4f} auc={test_m['roc_auc']:.4f} ({elapsed}s)",
@@ -406,6 +433,17 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=None)
     parser.add_argument("--static-1f", action="store_true")
     parser.add_argument("--decoder", choices=("pyav", "nvdec"), default="pyav")
+    parser.add_argument(
+        "--decoded-cache",
+        default="data/decoded_cache",
+        help="Path to pre-decoded uint8 .npy memmap cache ('' or 'none' to disable).",
+    )
+    parser.add_argument("--ckpt-dtype", choices=("bf16", "fp32"), default="bf16")
+    parser.add_argument(
+        "--drop-ckpt-after-eval",
+        action="store_true",
+        help="Delete best.pt after writing test_oof.csv and summary.json.",
+    )
     parser.add_argument("--no-pretrained", action="store_true")
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--resume", action="store_true")

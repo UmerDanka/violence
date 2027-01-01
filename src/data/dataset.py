@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from typing import Any
 
@@ -85,7 +86,7 @@ def decode_uniform_frames_pyav(path: Path, num_frames: int) -> np.ndarray:
 
 
 class VideoClipDataset(Dataset):
-    """Deterministic single-clip, single-full-frame dataset."""
+    """Deterministic single-clip, single-full-frame dataset with optional .npy memmap cache."""
 
     def __init__(
         self,
@@ -95,6 +96,8 @@ class VideoClipDataset(Dataset):
         raw_root: str | Path = "data/raw",
         h264_root: str | Path = "data/h264_cache",
         decoder: str = "pyav",
+        dataset: str | None = None,
+        decoded_cache_dir: str | Path | None = "data/decoded_cache",
     ) -> None:
         if decoder not in ("pyav", "nvdec"):
             raise ValueError(f"Unsupported decoder: {decoder}")
@@ -104,6 +107,22 @@ class VideoClipDataset(Dataset):
         self.raw_root = Path(raw_root)
         self.h264_root = Path(h264_root)
         self.decoder = decoder
+        self._cache_npy_path: Path | None = None
+        self._cache_idx: dict[str, int] = {}
+        self._mmap: np.ndarray | None = None
+
+        if dataset and decoded_cache_dir is not None:
+            sub = Path(decoded_cache_dir) / f"{self.num_frames}f_{self.transform.size}px"
+            npy_path = sub / f"{dataset}.npy"
+            idx_path = sub / f"{dataset}_index.json"
+            if npy_path.exists() and idx_path.exists():
+                meta = json.loads(idx_path.read_text(encoding="utf-8"))
+                if (
+                    int(meta.get("num_frames", -1)) == self.num_frames
+                    and int(meta.get("size", -1)) == int(self.transform.size)
+                ):
+                    self._cache_npy_path = npy_path
+                    self._cache_idx = {str(k): int(v) for k, v in meta.get("video_id_to_idx", {}).items()}
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -115,9 +134,22 @@ class VideoClipDataset(Dataset):
             )
         return decode_uniform_frames_pyav(path, self.num_frames)
 
+    def _load_from_cache(self, video_id: str) -> np.ndarray | None:
+        if self._cache_npy_path is None:
+            return None
+        cache_i = self._cache_idx.get(video_id)
+        if cache_i is None:
+            return None
+        if self._mmap is None:
+            # Lazily open per worker process so DataLoader never pickles an open memmap handle.
+            self._mmap = np.load(self._cache_npy_path, mmap_mode="r")
+        return np.array(self._mmap[cache_i], copy=True)
+
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, int, str]:
         row = self.rows[idx]
-        path = resolve_video_path(row["rel_path"], self.raw_root, self.h264_root)
-        rgb = self._decode(path)
+        rgb = self._load_from_cache(row["video_id"])
+        if rgb is None:
+            path = resolve_video_path(row["rel_path"], self.raw_root, self.h264_root)
+            rgb = self._decode(path)
         x = self.transform(rgb)
         return x, row["label"], row["video_id"]

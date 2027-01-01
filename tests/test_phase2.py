@@ -121,3 +121,91 @@ def test_sacf_worker_dry_run() -> None:
     )
     assert res.returncode == 0
     assert "src.train" in res.stdout
+
+
+def test_predecode_and_dataset_memmap_cache_hit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import csv
+
+    import src.data.predecode as predecode_mod
+    from src.data.dataset import SPLIT_COLUMNS, VideoClipDataset
+
+    split_csv = tmp_path / "toy.csv"
+    rows = [
+        {
+            "video_id": "v0",
+            "rel_path": "toy/v0.mp4",
+            "label": 0,
+            "cluster_id": "c0",
+            "fold": 0,
+            "official_split": "",
+            "width": 64,
+            "height": 48,
+            "fps": 25.0,
+            "num_frames": 8,
+            "sha256": "aaa",
+        },
+        {
+            "video_id": "v1",
+            "rel_path": "toy/v1.mp4",
+            "label": 1,
+            "cluster_id": "c1",
+            "fold": 1,
+            "official_split": "",
+            "width": 64,
+            "height": 48,
+            "fps": 25.0,
+            "num_frames": 8,
+            "sha256": "bbb",
+        },
+    ]
+    with split_csv.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=SPLIT_COLUMNS)
+        w.writeheader()
+        w.writerows(rows)
+
+    fake_frame = np.full((48, 64, 3), 127, dtype=np.uint8)
+
+    def _fake_decode(_path: Path, num_frames: int) -> np.ndarray:
+        return np.repeat(fake_frame[None, ...], num_frames, axis=0)
+
+    monkeypatch.setattr(predecode_mod, "resolve_video_path", lambda rel, *_a: Path(rel))
+    monkeypatch.setattr(predecode_mod, "decode_uniform_frames_pyav", _fake_decode)
+
+    cache_dir = tmp_path / "decoded_cache"
+    npy_path = predecode_mod.predecode_dataset(
+        dataset="toy",
+        num_frames=4,
+        size=32,
+        cache_dir=cache_dir,
+        split_csv=split_csv,
+        workers=1,
+    )
+    assert npy_path.exists()
+
+    from src.data.transforms import FullFrameVideoTransform
+
+    ds = VideoClipDataset(
+        rows,
+        num_frames=4,
+        transform=FullFrameVideoTransform(size=32, train=False),
+        dataset="toy",
+        decoded_cache_dir=cache_dir,
+        raw_root=tmp_path / "missing_raw",
+        h264_root=tmp_path / "missing_h264",
+    )
+    x, lbl, vid = ds[1]
+    assert x.shape == (3, 4, 32, 32)
+    assert lbl == 1 and vid == "v1"
+
+
+def test_run_sacf_worker_auto_batch_size() -> None:
+    from scripts.run_sacf_worker import resolve_batch_size
+
+    assert resolve_batch_size({"model": "vjepa_2_1_l", "input_size": 384}, "auto") == 4
+    assert resolve_batch_size({"model": "vjepa_2_1_b", "input_size": None}, "auto") == 8
+    assert resolve_batch_size({"model": "vjepa_2_1_b", "input_size": 224}, "auto") == 16
+    assert resolve_batch_size({"model": "videomae_v2_s", "input_size": None}, "auto") == 16
+    assert resolve_batch_size({"model": "slowfast_r50", "input_size": None}, "auto") == 16
+    assert resolve_batch_size({"model": "videomae_v2_s", "input_size": None}, "4") == 4
