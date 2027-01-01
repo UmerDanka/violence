@@ -35,14 +35,14 @@ nvidia-smi --query-gpu=name,memory.total --format=csv
 if [ -n "${PREDECODE_SPEC}" ]; then
     T="${PREDECODE_SPEC%%:*}"
     S="${PREDECODE_SPEC##*:}"
-    echo "=== PREDECODE ${T}f_${S}px -> ${DECODED_CACHE} (16 workers) ==="
+    echo "=== PREDECODE ${T}f_${S}px -> ${DECODED_CACHE} (4 workers) ==="
     # shellcheck disable=SC2086
     python -m src.data.predecode \
         --datasets ${PREDECODE_DATASETS} \
         --num-frames "${T}" \
         --size "${S}" \
         --cache-dir "${DECODED_CACHE}" \
-        --workers 16
+        --workers 4
 fi
 
 MODEL_ARGS=()

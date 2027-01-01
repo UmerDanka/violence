@@ -140,6 +140,10 @@ def build_internvideo_next(
     else:
         backbone = AutoModel.from_config(config, trust_remote_code=True)
 
+    # config.json specifies torch_dtype="float16"; cast master weights to float32 so
+    # AdamW (eps=1e-8) under BF16 autocast never overflows/NaNs after optimizer.step().
+    backbone = backbone.float()
+
     if use_sdpa_fallback:
         _patch_attention_to_sdpa(backbone)
 
