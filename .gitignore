@@ -32,6 +32,8 @@ results/logits/
 results/checkpoints/
 results/runs/
 results/smoke/
+results/logs/
+third_party/
 
 # Media, archives, torrents, and binary weights (never commit)
 *.mp4
