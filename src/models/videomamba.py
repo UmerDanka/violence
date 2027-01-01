@@ -43,7 +43,23 @@ class VideoMambaClassifier(nn.Module):
         return self.head(feats)
 
 
+def _ensure_mamba_layernorm_shim() -> None:
+    """Compat shim: mamba-ssm>=2.x renamed `ops.triton.layernorm` to `ops.triton.layer_norm`."""
+    if "mamba_ssm.ops.triton.layernorm" in sys.modules:
+        return
+    try:
+        import mamba_ssm.ops.triton.layernorm  # type: ignore[import-not-found]  # noqa: F401
+    except ImportError:
+        try:
+            import mamba_ssm.ops.triton.layer_norm as ln_mod  # type: ignore[import-not-found]
+
+            sys.modules["mamba_ssm.ops.triton.layernorm"] = ln_mod
+        except ImportError:
+            pass
+
+
 def _import_videomamba_small():
+    _ensure_mamba_layernorm_shim()
     try:
         from videomamba import videomamba_small  # type: ignore[import-not-found]
 

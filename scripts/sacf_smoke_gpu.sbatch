@@ -83,7 +83,7 @@ try:
     t0 = time.perf_counter()
     if hasattr(nvc, "SimpleDecoder"):
         dec = nvc.SimpleDecoder(clip, gpu_id=0, use_device_memory=True)
-        frames = dec.get_batch_frames([0, 4, 8])
+        frames = dec.get_batch_frames(3)
         print(f"SimpleDecoder OK: n_frames={len(frames)} shape={getattr(frames[0], 'shape', None)} elapsed_ms={(time.perf_counter()-t0)*1000:.1f}")
     else:
         print("SimpleDecoder not found; check PyNvVideoCodec 3.0 API")
