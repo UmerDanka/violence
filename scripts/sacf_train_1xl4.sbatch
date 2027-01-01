@@ -18,10 +18,32 @@ MODELS="${MODELS:-}"
 SHARD_IDX="${SHARD_IDX:-0}"
 SHARD_TOTAL="${SHARD_TOTAL:-4}"
 DECODED_CACHE="${DECODED_CACHE:-data/decoded_cache}"
+PREDECODE_SPEC="${PREDECODE_SPEC:-}"
+PREDECODE_DATASETS="${PREDECODE_DATASETS:-bus airtlab rwf2000 scfd vioperu hockey}"
+
+cleanup() {
+    if [[ "${DECODED_CACHE}" == /tmp/* ]]; then
+        rm -rf "${DECODED_CACHE}" || true
+    fi
+}
+trap cleanup EXIT
 
 echo "=== JOB ${SLURM_JOB_ID:-local} START $(date -Iseconds) ==="
-echo "host=$(hostname) phase=${PHASE} models='${MODELS}' shard=${SHARD_IDX}/${SHARD_TOTAL} cache=${DECODED_CACHE}"
+echo "host=$(hostname) phase=${PHASE} models='${MODELS}' shard=${SHARD_IDX}/${SHARD_TOTAL} cache=${DECODED_CACHE} predecode=${PREDECODE_SPEC}"
 nvidia-smi --query-gpu=name,memory.total --format=csv
+
+if [ -n "${PREDECODE_SPEC}" ]; then
+    T="${PREDECODE_SPEC%%:*}"
+    S="${PREDECODE_SPEC##*:}"
+    echo "=== PREDECODE ${T}f_${S}px -> ${DECODED_CACHE} (16 workers) ==="
+    # shellcheck disable=SC2086
+    python -m src.data.predecode \
+        --datasets ${PREDECODE_DATASETS} \
+        --num-frames "${T}" \
+        --size "${S}" \
+        --cache-dir "${DECODED_CACHE}" \
+        --workers 16
+fi
 
 MODEL_ARGS=()
 if [ -n "${MODELS}" ]; then

@@ -36,6 +36,12 @@ repos = [
     ("flash-attn", "Dao-AILab/flash-attention", True),
 ]
 for pkg, repo, skip_fa4 in repos:
+    mod_name = pkg.replace("-", "_")
+    if pkg in ("causal-conv1d", "mamba-ssm"):
+        chk = subprocess.run([sys.executable, "-c", f"import {mod_name}"], check=False)
+        if chk.returncode == 0:
+            print(f"[WHEEL] {pkg}: already installed, skipping download")
+            continue
     try:
         r = requests.get(f"https://api.github.com/repos/{repo}/releases?per_page=15", timeout=15)
         r.raise_for_status()
