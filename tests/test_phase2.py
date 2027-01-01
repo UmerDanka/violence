@@ -99,3 +99,25 @@ def test_partition_rows_rotating_60_20_20_and_official() -> None:
     assert {r["fold"] for r in te_o} == {0}
     assert {r["fold"] for r in va_o} == {3}
     assert {r["fold"] for r in tr_o} == {1, 2, 4}
+
+
+def test_sacf_worker_dry_run() -> None:
+    import subprocess
+    import sys
+
+    res = subprocess.run(
+        [
+            sys.executable,
+            "scripts/run_sacf_worker.py",
+            "--phase",
+            "wave1",
+            "--shard",
+            "0/4",
+            "--dry-run",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0
+    assert "src.train" in res.stdout

@@ -278,6 +278,35 @@ def run_splitter() -> dict[str, Any]:
         ["source", "target", "video_id", "cluster_id"],
     )
     report["cross_dataset_exclusions"] = len(exclusions)
+
+    # Conservative cross-dataset sensitivity exclusion list (dup_score >= 0.55)
+    conservative_rows: list[dict[str, Any]] = []
+    seen_cons: set[tuple[str, str, str]] = set()
+    for p in pairs:
+        if not p.get("is_cross_dataset") or float(p.get("dup_score", 0.0)) < 0.55:
+            continue
+        if p["a"] not in lookup or p["b"] not in lookup:
+            continue
+        ra, rb = lookup[p["a"]], lookup[p["b"]]
+        for src_ds, tgt_row in ((ra["dataset"], rb), (rb["dataset"], ra)):
+            key = (src_ds, tgt_row["dataset"], tgt_row["video_id"])
+            if key in seen_cons:
+                continue
+            seen_cons.add(key)
+            conservative_rows.append(
+                {
+                    "source": src_ds,
+                    "target": tgt_row["dataset"],
+                    "video_id": tgt_row["video_id"],
+                    "dup_score": p["dup_score"],
+                }
+            )
+    write_csv(
+        SPLITS_DIR / "cross_dataset_exclude_conservative.csv",
+        conservative_rows,
+        ["source", "target", "video_id", "dup_score"],
+    )
+    report["cross_dataset_exclusions_conservative_055"] = len(conservative_rows)
     write_json(SPLITS_DIR / "split_report.json", report)
     return report
 

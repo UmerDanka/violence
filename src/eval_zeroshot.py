@@ -25,8 +25,8 @@ from .models.factory import build_model
 from .train import evaluate
 
 
-def load_exclusions(source: str, target: str) -> set[str]:
-    excl_path = SPLITS_DIR / "cross_dataset_exclude.csv"
+def load_exclusions(source: str, target: str, exclude_csv: Path | None = None) -> set[str]:
+    excl_path = exclude_csv or (SPLITS_DIR / "cross_dataset_exclude.csv")
     if not excl_path.exists():
         return set()
     blocked: set[str] = set()
@@ -55,6 +55,7 @@ def run_zeroshot(
     batch_size: int = 8,
     num_workers: int = 2,
     input_size: int | None = None,
+    exclude_csv: Path | None = None,
     output_path: Path | None = None,
 ) -> dict[str, Any]:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -95,7 +96,7 @@ def run_zeroshot(
                 "transfer_regime": transfer_regime,
             }
             continue
-        excluded = load_exclusions(source_dataset, target)
+        excluded = load_exclusions(source_dataset, target, exclude_csv=exclude_csv)
         rows = [r for r in read_split_csv(split_path) if r["video_id"] not in excluded]
         cluster_map = {r["video_id"]: r["cluster_id"] for r in rows}
         loader = DataLoader(
@@ -179,6 +180,11 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--num-workers", type=int, default=2)
     parser.add_argument("--input-size", type=int, default=None)
+    parser.add_argument(
+        "--exclude-csv",
+        default=None,
+        help="Optional overlap CSV (e.g. data/splits/cross_dataset_exclude_conservative.csv)",
+    )
     parser.add_argument("--output", default=None)
     args = parser.parse_args()
     run_zeroshot(
@@ -190,6 +196,7 @@ def main() -> None:
         batch_size=args.batch_size,
         num_workers=args.num_workers,
         input_size=args.input_size,
+        exclude_csv=Path(args.exclude_csv) if args.exclude_csv else None,
         output_path=Path(args.output) if args.output else None,
     )
 

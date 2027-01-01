@@ -85,7 +85,11 @@ def test_training_yaml_guardrails() -> None:
 
 def test_frozen_splits_have_11_columns_and_zero_group_leakage() -> None:
     splits_dir = REPO_ROOT / "data" / "splits"
-    csvs = [p for p in splits_dir.glob("*.csv") if p.name != "cross_dataset_exclude.csv"]
+    csvs = [
+        p
+        for p in splits_dir.glob("*.csv")
+        if not p.name.startswith("cross_dataset_exclude")
+    ]
     for p in csvs:
         with p.open("r", encoding="utf-8", newline="") as f:
             reader = csv.DictReader(f)
@@ -200,3 +204,24 @@ def test_calibration_fit_negative_ceiling_when_zero_positives() -> None:
     assert report["tau_star"] == 0.75
     assert report["metrics_at_tau_star"]["fpr"] == 0.0
     assert 0.0 < report["clopper_pearson_95_upper_residual_rate"] < 0.25
+
+
+def test_stress_test_blocks_tier2_tier3() -> None:
+    from src.audit.stress_test import run_benchmark
+
+    for ds in ("rwf2000", "scfd", "vioperu", "hockey"):
+        with pytest.raises(PermissionError):
+            run_benchmark(datasets=(ds,), n_per_dataset=1)
+
+
+def test_calibration_artifact_and_rwf2000_splits() -> None:
+    import json
+
+    cal_path = REPO_ROOT / "data" / "manifests" / "dedup_calibration.json"
+    cal = json.loads(cal_path.read_text(encoding="utf-8"))
+    assert cal["labeled_pairs"] == 150
+    assert cal["clopper_pearson_95_upper_residual_rate"] < 0.02
+    assert cal["bus_cross_cam_spot_check"]["reviewed"] == 20
+    assert (REPO_ROOT / "data" / "splits" / "rwf2000.csv").exists()
+    assert (REPO_ROOT / "data" / "splits" / "rwf2000_official.csv").exists()
+    assert (REPO_ROOT / "data" / "splits" / "cross_dataset_exclude_conservative.csv").exists()

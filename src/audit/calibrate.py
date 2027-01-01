@@ -203,15 +203,24 @@ def fit_calibration(
       - 'same_scene'                   -> hard negative (y = 0, do NOT link)
       - 'different'                    -> negative (y = 0, do NOT link)
     """
+    # Separate un-scored Bus cross-camera spot-checks from within-camera threshold calibration.
+    cross_cam_rows: list[tuple[dict[str, Any], int]] = []
     rows: list[tuple[dict[str, Any], int, str]] = []
     for p in sample_pairs:
         lbl = labels.get(p["id"], {}).get("decision")
-        if lbl in ("duplicate", "same"):
-            rows.append((p, 1, "duplicate"))
-        elif lbl == "same_scene":
-            rows.append((p, 0, "same_scene"))
-        elif lbl == "different":
-            rows.append((p, 0, "different"))
+        if lbl not in ("duplicate", "same", "same_scene", "different"):
+            continue
+        is_dup = 1 if lbl in ("duplicate", "same") else 0
+        if p.get("stratum") == "bus_cross_cam_check":
+            cross_cam_rows.append((p, is_dup))
+            continue
+        raw_lbl = "duplicate" if is_dup else ("same_scene" if lbl == "same_scene" else "different")
+        rows.append((p, is_dup, raw_lbl))
+
+    cross_cam_audit = {
+        "reviewed": len(cross_cam_rows),
+        "synced_events_found": sum(lbl for _, lbl in cross_cam_rows),
+    }
 
     if len(rows) < 10:
         raise ValueError(f"Need at least 10 labeled pairs to fit calibration (got {len(rows)}).")
@@ -332,6 +341,7 @@ def fit_calibration(
             "precision": auto_precision,
         },
         "same_scene_hard_negative_audit": ss_audit,
+        "bus_cross_cam_spot_check": cross_cam_audit,
         "cv_5fold": cv_summary,
         "strata_breakdown": strata_breakdown,
     }

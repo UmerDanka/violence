@@ -2,6 +2,7 @@
   "calibration_applied": true,
   "calibration_tau_star": 0.75,
   "cross_dataset_exclusions": 0,
+  "cross_dataset_exclusions_conservative_055": 48,
   "datasets": {
     "airtlab": {
       "auto_linked_pairs": 0,
@@ -294,7 +295,7 @@
       }
     }
   },
-  "generated_at": "2027-01-01T02:44:25.205206+00:00",
+  "generated_at": "2027-01-01T04:33:08.985284+00:00",
   "missing_datasets": [
     "vid"
   ],
