@@ -198,7 +198,9 @@ def build_model(
         head = backbone.blocks[-1]
         head.proj = nn.Linear(head.proj.in_features, num_classes)
         head.activation = None
-        return SlowFastWrapper(backbone, alpha=int(cfg.get("alpha", 4))), cfg
+        if "slowfast" in loader["entrypoint"]:
+            return SlowFastWrapper(backbone, alpha=int(cfg.get("alpha", 4))), cfg
+        return backbone, cfg
 
     if source == "facebook_vjepa2":
         return _build_vjepa2(cfg, pretrained=pretrained, num_classes=num_classes), cfg

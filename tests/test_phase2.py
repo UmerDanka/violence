@@ -58,7 +58,7 @@ def test_viz_tier1_blocks_tier2_tier3(tmp_path: Path) -> None:
 
 
 def test_factory_configs_and_layer_decay_param_groups() -> None:
-    assert len(list_model_configs(wave=1)) == 6
+    assert len(list_model_configs(wave=1)) == 7
     assert len(list_model_configs(wave=2)) == 2
     assert len(list_model_configs(wave=3)) == 1
     with pytest.raises(ValueError, match="dropped"):
@@ -76,14 +76,14 @@ def test_factory_configs_and_layer_decay_param_groups() -> None:
 
 def test_plan_runs_counts_6_and_7_datasets() -> None:
     q6 = build_sacf_queue(include_vid=False)
-    assert q6["counts_by_phase"]["wave1"] == 6 * 6 * 5
+    assert q6["counts_by_phase"]["wave1"] == 7 * 6 * 5
     assert q6["counts_by_phase"]["wave2"] == 2 * 6 * 5
-    assert q6["counts_by_phase"]["e1_official"] == 8 * 2 * 4
+    assert q6["counts_by_phase"]["e1_official"] == 9 * 1 * 4
     assert q6["counts_by_phase"]["e3_res_control"] == 5
     assert q6["counts_by_phase"]["wave3_ceiling"] == 10
 
     q7 = build_sacf_queue(include_vid=True)
-    assert q7["counts_by_phase"]["wave1"] == 6 * 7 * 5
+    assert q7["counts_by_phase"]["wave1"] == 7 * 7 * 5
     assert q7["counts_by_phase"]["wave2"] == 2 * 7 * 5
 
 
@@ -208,5 +208,6 @@ def test_run_sacf_worker_auto_batch_size() -> None:
     assert resolve_batch_size({"model": "vjepa_2_1_b", "input_size": None}, "auto") == 8
     assert resolve_batch_size({"model": "vjepa_2_1_b", "input_size": 224}, "auto") == 16
     assert resolve_batch_size({"model": "videomae_v2_s", "input_size": None}, "auto") == 16
-    assert resolve_batch_size({"model": "slowfast_r50", "input_size": None}, "auto") == 16
+    assert resolve_batch_size({"model": "r2plus1d_r50", "input_size": None}, "auto") == 16
+    assert resolve_batch_size({"model": "csn_r101", "input_size": None}, "auto") == 16
     assert resolve_batch_size({"model": "videomae_v2_s", "input_size": None}, "4") == 4

@@ -16,6 +16,7 @@ mkdir -p results/logs
 
 PHASE="${PHASE:-wave1}"
 MODELS="${MODELS:-}"
+DATASETS="${DATASETS:-}"
 SHARD_IDX="${SHARD_IDX:-0}"
 SHARD_TOTAL="${SHARD_TOTAL:-4}"
 DECODED_CACHE="${DECODED_CACHE:-data/decoded_cache}"
@@ -52,9 +53,16 @@ if [ -n "${MODELS}" ]; then
     MODEL_ARGS=(--models ${MODELS})
 fi
 
+DATASET_ARGS=()
+if [ -n "${DATASETS}" ]; then
+    # shellcheck disable=SC2206
+    DATASET_ARGS=(--datasets ${DATASETS})
+fi
+
 python scripts/run_sacf_worker.py \
     --phase "${PHASE}" \
     "${MODEL_ARGS[@]}" \
+    "${DATASET_ARGS[@]}" \
     --shard "${SHARD_IDX}/${SHARD_TOTAL}" \
     --batch-size auto \
     --num-workers 4 \

@@ -1,12 +1,10 @@
-name: slowfast_r50
-display_name: "SlowFast-R50"
+name: csn_r101
+display_name: "CSN-R101"
 wave: 1
-paradigm: "3D CNN (Dual-Pathway)"
+paradigm: "3D CNN (Channel-Separated)"
 deployable_le_100m: true
-params_m: 33.6
+params_m: 22.2
 num_frames: 32
-slow_pathway_frames: 8
-alpha: 4
 input_size: 224
 mean: [0.45, 0.45, 0.45]
 std: [0.225, 0.225, 0.225]
@@ -17,7 +15,7 @@ drop_path: 0.0
 layer_decay: 1.0
 loader:
   source: "pytorchvideo"
-  entrypoint: "slowfast_r50"
+  entrypoint: "csn_r101"
   pretrained: true
   linux_cuda_only: false
-notes: "Modern supervised 3D CNN baseline (dual slow/fast pathway: 8 slow / 32 fast frames)."
+notes: "Channel-separated 3D CNN baseline (ir-CSN-101; K400 77.0%)."

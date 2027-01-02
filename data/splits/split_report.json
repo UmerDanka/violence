@@ -58,7 +58,7 @@
         "grouped": {
           "frozen": true,
           "path": "data/splits/bus.csv",
-          "sha256": "c6f483f365a33d21c6922bf84a19c9b4c6df954729e43f92c0723d560f7a6d1c"
+          "sha256": "0603514ec40aee37bd8b1a91cd13c4ea12d8a602120f96623219bf77c6b69964"
         },
         "official": {
           "frozen": true,
@@ -260,7 +260,12 @@
         "grouped": {
           "frozen": true,
           "path": "data/splits/vioperu.csv",
-          "sha256": "612d530d102d733e2bae89e2d85671cc49e53adef21fdb30036476507be0bdb1"
+          "sha256": "1f3bb5761d6fc87f4f23e28fdfb529dbfac53d925266ff8c28fd16f95513ef26"
+        },
+        "official": {
+          "frozen": true,
+          "path": "data/splits/vioperu_official.csv",
+          "sha256": "1f3bb5761d6fc87f4f23e28fdfb529dbfac53d925266ff8c28fd16f95513ef26"
         }
       },
       "folds_nv_v": [
@@ -286,7 +291,15 @@
         ]
       ],
       "multi_camera_event_map_status": null,
-      "official_split_audit": {},
+      "official_split_audit": {
+        "confirmed_affected_test_clips": 0,
+        "confirmed_leakage_fraction": 0.0,
+        "confirmed_shared_clusters": 0,
+        "provisional": false,
+        "test_clips": 56,
+        "train_clips": 224,
+        "unresolved_cross_split_priority_pairs": 0
+      },
       "unique_sha256": 279,
       "zones": {
         "auto_link": 0,
@@ -295,7 +308,7 @@
       }
     }
   },
-  "generated_at": "2027-01-01T04:33:08.985284+00:00",
+  "generated_at": "2027-01-02T00:04:58.928005+00:00",
   "missing_datasets": [
     "vid"
   ],

@@ -185,9 +185,9 @@ def run_splitter() -> dict[str, Any]:
         official_info: dict[str, Any] = {}
         official_folds: dict[str, int] | None = None
 
-        if ds in ("bus", "rwf2000"):
+        if ds in ("bus", "rwf2000", "vioperu"):
             tr = [r for r in clips if r.get("official_split") == "train"]
-            te = [r for r in clips if r.get("official_split") == "test"]
+            te = [r for r in clips if r.get("official_split") in ("test", "val")]
             if tr and te and len(tr) + len(te) == len(clips):
                 seen = {r["cluster_id"] for r in tr}
                 leaked = [r for r in te if r["cluster_id"] in seen]
@@ -203,6 +203,10 @@ def run_splitter() -> dict[str, Any]:
                 official_folds = {k: v + 1 for k, v in _assign_folds(tr, 4).items()} | {
                     r["video_id"]: 0 for r in te
                 }
+                # Two birds, one stone: when the official 80/20 split has ZERO leakage crossings
+                # (Bus, VioPeru), embed untouched Official Test directly as fold 0 of the 5-fold CV.
+                if len(leaked) == 0 and ds in ("bus", "vioperu"):
+                    grouped_folds = dict(official_folds)
 
         out_dir = DRAFTS_DIR if blockers else SPLITS_DIR
         files_out: dict[str, Any] = {}

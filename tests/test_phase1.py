@@ -49,10 +49,10 @@ def test_all_7_dataset_yamls_valid_and_clean() -> None:
     assert total_clips == 8350
 
 
-def test_all_9_model_yamls_valid_and_no_dropped_directions() -> None:
+def test_all_10_model_yamls_valid_and_no_dropped_directions() -> None:
     m_dir = REPO_ROOT / "configs" / "models"
     files = sorted(m_dir.glob("*.yaml"))
-    assert len(files) == 9
+    assert len(files) == 10
     deployable = []
     for p in files:
         text = p.read_text(encoding="utf-8").lower()
@@ -62,7 +62,7 @@ def test_all_9_model_yamls_valid_and_no_dropped_directions() -> None:
         if cfg["deployable_le_100m"]:
             assert float(cfg["params_m"]) <= 100.0
             deployable.append(cfg["name"])
-    assert len(deployable) == 8
+    assert len(deployable) == 9
 
 
 def test_factory_rejects_dropped_models() -> None:
@@ -102,6 +102,17 @@ def test_frozen_splits_have_11_columns_and_zero_group_leakage() -> None:
                 cluster_folds.setdefault(r["cluster_id"], set()).add(r["fold"])
             leaked = {cid: fs for cid, fs in cluster_folds.items() if len(fs) > 1}
             assert not leaked, f"Cluster leakage in {p}: {len(leaked)} clusters"
+
+
+def test_bus_and_vioperu_fold0_match_official_test() -> None:
+    for ds, test_tag, exp_n in (("bus", "test", 280), ("vioperu", "val", 56)):
+        p = REPO_ROOT / "data" / "splits" / f"{ds}.csv"
+        with p.open("r", encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        f0 = [r for r in rows if r["fold"] == "0"]
+        off = [r for r in rows if r["official_split"] == test_tag]
+        assert len(f0) == exp_n
+        assert {r["video_id"] for r in f0} == {r["video_id"] for r in off}
 
 
 def test_tracked_manifests_and_splits_have_no_absolute_paths() -> None:

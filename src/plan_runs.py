@@ -13,7 +13,8 @@ from typing import Any
 from .audit.common import REPO_ROOT, write_json
 
 WAVE1_MODELS = (
-    "slowfast_r50",
+    "r2plus1d_r50",
+    "csn_r101",
     "videomamba_s",
     "mvitv2_s",
     "videomae_v2_s",
@@ -60,18 +61,17 @@ def build_sacf_queue(include_vid: bool = False) -> dict[str, Any]:
             for k in range(5):
                 _add("wave2", m, ds, k)
 
-    # E1: Official 80/20 side-by-side audit on RWF-2000 & Bus (4 train-val rotations)
+    # E1: Official 80/20 side-by-side audit on RWF-2000 (Bus & VioPeru embed Official Test as fold 0).
     for m in WAVE1_MODELS + WAVE2_MODELS:
-        for ds in ("rwf2000", "bus"):
-            for k in range(4):
-                _add(
-                    "e1_official",
-                    m,
-                    ds,
-                    k,
-                    split_mode="official",
-                    output_dir=f"results/runs/{m}/{ds}_official/fold_{k}",
-                )
+        for k in range(4):
+            _add(
+                "e1_official",
+                m,
+                "rwf2000",
+                k,
+                split_mode="official",
+                output_dir=f"results/runs/{m}/rwf2000_official/fold_{k}",
+            )
 
     # E3: Minimal matched resolution control (V-JEPA 2.1-B 224^2 on RWF-2000 only, 5 folds)
     for k in range(5):
