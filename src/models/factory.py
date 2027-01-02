@@ -244,6 +244,8 @@ def build_param_groups(
             or pname.endswith(".bias")
             or "norm" in pname.lower()
             or "pos_embed" in pname.lower()
+            or "cls_token" in pname.lower()
+            or bool(getattr(param, "_no_weight_decay", False))
         )
         wd = 0.0 if no_wd else float(weight_decay)
         if use_ld:

@@ -211,3 +211,111 @@ def test_run_sacf_worker_auto_batch_size() -> None:
     assert resolve_batch_size({"model": "r2plus1d_r50", "input_size": None}, "auto") == 16
     assert resolve_batch_size({"model": "csn_r101", "input_size": None}, "auto") == 16
     assert resolve_batch_size({"model": "videomae_v2_s", "input_size": None}, "4") == 4
+
+
+def test_build_param_groups_respects_no_weight_decay_attr_and_cls_token() -> None:
+    import torch
+    from torch import nn
+
+    class ToyMamba(nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.cls_token = nn.Parameter(torch.zeros(1, 1, 8))
+            self.A_log = nn.Parameter(torch.zeros(16, 4))
+            self.A_log._no_weight_decay = True  # type: ignore[attr-defined]
+            self.proj = nn.Linear(8, 8, bias=False)
+
+    model = ToyMamba()
+    groups = build_param_groups(model, peak_lr=5e-5, weight_decay=0.05, layer_decay=1.0)
+    wd_map = {id(p): g["weight_decay"] for g in groups for p in g["params"]}
+    assert wd_map[id(model.cls_token)] == 0.0
+    assert wd_map[id(model.A_log)] == 0.0
+    assert wd_map[id(model.proj.weight)] == 0.05
+
+
+def test_mamba_inner_fn_no_out_proj_mocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+    import types
+
+    import torch
+
+    from src.models.videomamba import _mamba_inner_fn_no_out_proj
+
+    seen: dict[str, object] = {}
+
+    def _fake_conv1d(x, w, b, activation=None):
+        seen["conv_activation"] = activation
+        seen["conv_x_contig"] = x.is_contiguous()
+        seen["conv_w_shape"] = tuple(w.shape)
+        return x
+
+    def _fake_scan(x, delta, A, B, C, D=None, z=None, delta_bias=None, delta_softplus=True):
+        seen["scan_shapes"] = (
+            tuple(x.shape),
+            tuple(delta.shape),
+            tuple(A.shape),
+            tuple(B.shape),
+            tuple(C.shape),
+            tuple(z.shape),
+        )
+        seen["scan_A_dtype"] = A.dtype
+        seen["delta"] = delta.clone()
+        return x * z
+
+    cc_mod = types.ModuleType("causal_conv1d")
+    cc_mod.causal_conv1d_fn = _fake_conv1d  # type: ignore[attr-defined]
+    ssi_mod = types.ModuleType("mamba_ssm.ops.selective_scan_interface")
+    ssi_mod.selective_scan_fn = _fake_scan  # type: ignore[attr-defined]
+    mamba_mod = types.ModuleType("mamba_ssm")
+    ops_mod = types.ModuleType("mamba_ssm.ops")
+
+    monkeypatch.setitem(sys.modules, "causal_conv1d", cc_mod)
+    monkeypatch.setitem(sys.modules, "mamba_ssm", mamba_mod)
+    monkeypatch.setitem(sys.modules, "mamba_ssm.ops", ops_mod)
+    monkeypatch.setitem(sys.modules, "mamba_ssm.ops.selective_scan_interface", ssi_mod)
+
+    b, d_inner, seqlen, d_state, dt_rank = 2, 16, 12, 4, 2
+    xz = torch.randn(b, seqlen, 2 * d_inner).transpose(1, 2)
+    assert not xz.is_contiguous()
+    x_proj_w = torch.randn(dt_rank + 2 * d_state, d_inner)
+    delta_proj_w = torch.randn(d_inner, dt_rank)
+    y = _mamba_inner_fn_no_out_proj(
+        xz,
+        torch.randn(d_inner, 1, 4),
+        torch.randn(d_inner),
+        x_proj_w,
+        delta_proj_w,
+        torch.randn(d_inner, d_state, dtype=torch.float32),
+        D=torch.ones(d_inner, dtype=torch.float32),
+        delta_bias=torch.zeros(d_inner, dtype=torch.float32),
+    )
+    assert y.shape == (b, d_inner, seqlen)
+    assert seen["conv_activation"] == "silu"
+    assert seen["conv_x_contig"] is True
+    assert seen["conv_w_shape"] == (d_inner, 4)
+    assert seen["scan_A_dtype"] == torch.float32
+    assert seen["scan_shapes"] == (
+        (b, d_inner, seqlen),
+        (b, d_inner, seqlen),
+        (d_inner, d_state),
+        (b, d_state, seqlen),
+        (b, d_state, seqlen),
+        (b, d_inner, seqlen),
+    )
+    # Verify per-batch delta matches direct per-sample linear projection (no batch/channel mixup)
+    x_in, _ = xz.contiguous().chunk(2, dim=1)
+    for bi in range(b):
+        ref_dbl = torch.nn.functional.linear(x_in[bi].t(), x_proj_w)
+        ref_delta = delta_proj_w @ ref_dbl[:, :dt_rank].t()
+        assert torch.allclose(seen["delta"][bi], ref_delta, atol=1e-5)  # type: ignore[index]
+
+    # Also test flipped sequence (backward branch)
+    y_flip = _mamba_inner_fn_no_out_proj(
+        xz.flip([-1]),
+        torch.randn(d_inner, 1, 4),
+        torch.randn(d_inner),
+        x_proj_w,
+        delta_proj_w,
+        torch.randn(d_inner, d_state, dtype=torch.float32),
+    )
+    assert y_flip.shape == (b, d_inner, seqlen)
