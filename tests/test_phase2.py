@@ -208,6 +208,7 @@ def test_run_sacf_worker_auto_batch_size() -> None:
     assert resolve_batch_size({"model": "vjepa_2_1_b", "input_size": None}, "auto") == 8
     assert resolve_batch_size({"model": "vjepa_2_1_b", "input_size": 224}, "auto") == 16
     assert resolve_batch_size({"model": "videomae_v2_s", "input_size": None}, "auto") == 16
+    assert resolve_batch_size({"model": "videomamba_s", "input_size": None}, "auto") == 8
     assert resolve_batch_size({"model": "r2plus1d_r50", "input_size": None}, "auto") == 16
     assert resolve_batch_size({"model": "csn_r101", "input_size": None}, "auto") == 16
     assert resolve_batch_size({"model": "videomae_v2_s", "input_size": None}, "4") == 4

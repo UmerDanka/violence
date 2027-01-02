@@ -19,6 +19,8 @@ def resolve_batch_size(job: dict[str, Any], requested: str) -> int:
     input_size = job.get("input_size")
     if model in ("vjepa_2_1_l", "internvideo_next_b"):
         return 4
+    if model == "videomamba_s":
+        return 8
     if model == "vjepa_2_1_b" and input_size != 224:
         return 8
     return 16
